@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -6,29 +6,21 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Image,
   Animated,
   Easing,
-  Dimensions,
-  StatusBar,
 } from 'react-native';
-import { X, ZoomIn } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { Colors, FontFamily } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
-
-import { ReactNativeZoomableView } from '@openspacelabs/react-native-zoomable-view';
 
 interface Props {
   visible: boolean;
   onClose: () => void;
 }
 
-const IMAGE_SOURCE = require('../../assets/controlbit-como-configurar-o-microbit.png');
-
 export default function MicrobitGuideModal({ visible, onClose }: Props) {
   const { t } = useLanguage();
   const slideAnim = useRef(new Animated.Value(800)).current;
-  const [imageZoomed, setImageZoomed] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -108,65 +100,11 @@ export default function MicrobitGuideModal({ visible, onClose }: Props) {
                 accent="#E81C1C"
               />
 
-              {/* Image */}
-              <TouchableOpacity
-                style={styles.imageWrapper}
-                onPress={() => setImageZoomed(true)}
-                activeOpacity={0.85}
-              >
-                <View style={styles.imageShadow} />
-                <Image
-                  source={IMAGE_SOURCE}
-                  style={styles.image}
-                  resizeMode="contain"
-                />
-                <View style={styles.zoomBadge}>
-                  <ZoomIn size={13} color={Colors.dark} strokeWidth={2.5} />
-                  <Text style={styles.zoomText}>{t('microbit_tap_to_zoom')}</Text>
-                </View>
-              </TouchableOpacity>
             </ScrollView>
           </Animated.View>
         </View>
       </Modal>
 
-      {/* Zoom Modal — pinch-to-zoom */}
-      <Modal
-        visible={imageZoomed}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setImageZoomed(false)}
-        statusBarTranslucent
-      >
-        <StatusBar hidden />
-        <View style={styles.zoomBackdrop}>
-          
-          {/* 2. SUBSTITUINDO O SCROLLVIEW PELO ZOOMABLE VIEW */}
-          <ReactNativeZoomableView
-            maxZoom={5}
-            minZoom={1}
-            zoomStep={0.5}
-            initialZoom={1}
-            bindToBorders={true}
-            style={styles.zoomScrollContent}
-          >
-            <Image
-              source={IMAGE_SOURCE}
-              style={styles.zoomedImage}
-              resizeMode="contain"
-            />
-          </ReactNativeZoomableView>
-
-          {/* Botão fechar */}
-          <TouchableOpacity
-            style={styles.zoomCloseBtn}
-            onPress={() => setImageZoomed(false)}
-            activeOpacity={0.8}
-          >
-            <X size={24} color="#fff" strokeWidth={3} />
-          </TouchableOpacity>
-        </View>
-      </Modal>
     </>
   );
 }
@@ -190,8 +128,6 @@ function StepCard({
     </View>
   );
 }
-
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -282,74 +218,5 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#555',
     lineHeight: 18,
-  },
-
-  // Image
-  imageWrapper: {
-    position: 'relative',
-    marginTop: 6,
-    alignSelf: 'stretch',
-  },
-  imageShadow: {
-    position: 'absolute',
-    top: 4,
-    left: 4,
-    right: -4,
-    bottom: -4,
-    backgroundColor: Colors.dark,
-  },
-  image: {
-    width: '100%',
-    height: 200,
-    borderWidth: 3,
-    borderColor: Colors.dark,
-    backgroundColor: '#fff',
-  },
-  zoomBadge: {
-    position: 'absolute',
-    bottom: 8,
-    right: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFD82D',
-    borderWidth: 2,
-    borderColor: Colors.dark,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  zoomText: {
-    fontFamily: FontFamily.monoBold,
-    fontSize: 9,
-    color: Colors.dark,
-    letterSpacing: 0.5,
-  },
-
-  // Zoom modal
-  zoomBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.95)',
-  },
-  zoomScrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  zoomedImage: {
-    width: SCREEN_W,
-    height: SCREEN_H * 0.85,
-  },
-  zoomCloseBtn: {
-    position: 'absolute',
-    top: 60,
-    right: 16,
-    width: 44,
-    height: 44,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.3)',
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

@@ -19,7 +19,6 @@ export const translations = {
         microbit_step2_body: 'Com o ambiente do MakeCode aberto, o próximo passo é habilitar as funções de comunicação sem fio para o seu projeto. Para isso, procure a seção de extensões dentro da plataforma e instale a extensão de Bluetooth.',
         microbit_step3_title: '3. Estruturação do Código:',
         microbit_step3_body: 'Por fim, para otimizar o seu tempo e evitar que você precise montar a lógica do zero, utilize os blocos em anexo como ponto de partida. Eles servirão como uma base estrutural sólida sobre a qual você poderá construir e adaptar o restante do seu código.',
-        microbit_tap_to_zoom: 'Toque para ampliar',
 
         // Language names (used inside dropdown, always in target language)
         lang_pt: 'Português',
@@ -134,7 +133,6 @@ export const translations = {
         microbit_step2_body: 'Con el entorno de MakeCode abierto, el siguiente paso es habilitar las funciones de comunicación inalámbrica para tu proyecto. Para ello, busca la sección de extensiones dentro de la plataforma e instala la extensión de Bluetooth.',
         microbit_step3_title: '3. Estructuración del Código:',
         microbit_step3_body: 'Por último, para optimizar tu tiempo y evitar que tengas que montar la lógica desde cero, usa los bloques adjuntos como punto de partida. Servirán como una base estructural sólida sobre la que podrás construir y adaptar el resto de tu código.',
-        microbit_tap_to_zoom: 'Toca para ampliar',
 
         // Language names
         lang_pt: 'Portugués',
@@ -249,7 +247,6 @@ export const translations = {
         microbit_step2_body: 'With the MakeCode environment open, the next step is to enable wireless communication functions for your project. To do this, look for the extensions section within the platform and install the Bluetooth extension.',
         microbit_step3_title: '3. Code Structure:',
         microbit_step3_body: 'Finally, to save time and avoid building the logic from scratch, use the attached blocks as a starting point. They will serve as a solid structural foundation on which you can build and adapt the rest of your code.',
-        microbit_tap_to_zoom: 'Tap to zoom',
 
         // Language names
         lang_pt: 'Portuguese',
