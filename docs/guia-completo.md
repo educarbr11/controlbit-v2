@@ -32,6 +32,7 @@ O ControlBit v2 foi desenvolvido com **React Native + Expo** e permite comunica�
 - [Comandos enviados aos dispositivos](#comandos-enviados-aos-dispositivos)
 - [Controle básico](#controle-básico)
 - [Controle customizável](#controle-customizável)
+- [Controle RGB](#controle-rgb-1)
 - [Persistência local](#persistência-local)
 - [Internacionalização](#internacionalização)
 - [Orientação de tela](#orientação-de-tela)
@@ -117,6 +118,18 @@ Perfis padrão atualmente incluídos:
 
 - **Carro Padrão**
 - **Braço Robótico**
+
+### Controle RGB
+
+Tela dedicada, aberta pelo card **CONTROLE RGB** da Home, para controlar um LED/fita RGB ligado a um Arduino ou ESP32:
+
+- sliders de vermelho, verde e azul (0 a 255);
+- roda de cores interativa;
+- efeitos **arco-íris**, **fade** e **pulso**, com velocidade ajustável;
+- brilho global, predefinições rápidas e cores salvas;
+- campo HEX editável e botão desligar/ligar.
+
+Detalhes em [Controle RGB](#controle-rgb-1).
 
 ### Bluetooth
 
@@ -284,6 +297,8 @@ controlbit-v2/
 │   │   └── LanguageContext.tsx
 │   │
 │   ├── hooks/
+│   │   ├── useRgbEffect.ts
+│   │   ├── useRgbSender.ts
 │   │   └── useScreenOrientation.ts
 │   │
 │   ├── i18n/
@@ -297,10 +312,12 @@ controlbit-v2/
 │   │   ├── BasicControl/
 │   │   ├── CustomControl/
 │   │   ├── CustomPlay/
-│   │   └── Home/
+│   │   ├── Home/
+│   │   └── RgbControl/
 │   │
 │   ├── services/
 │   │   ├── basicCommandStorage.ts
+│   │   ├── rgbColorStorage.ts
 │   │   └── storage.ts
 │   │
 │   ├── types/
@@ -309,7 +326,9 @@ controlbit-v2/
 │   │   └── root-param-list.ts
 │   │
 │   └── utils/
-│       └── iconMap.tsx
+│       ├── color.ts
+│       ├── iconMap.tsx
+│       └── throttle.ts
 │
 ├── App.tsx
 ├── app.json
@@ -4058,6 +4077,56 @@ claw_close
 
 ---
 
+# Controle RGB
+
+Tela `src/screens/RgbControl/`, aberta pelo card **CONTROLE RGB** da Home (rota `rgbcontrol` no stack raiz).
+
+## Protocolo
+
+O app envia uma linha de texto por Bluetooth, terminada em `\n`:
+
+```text
+RGB:255,128,0
+```
+
+Cada valor vai de 0 a 255 e a linha tem no máximo 16 bytes, o que cabe no limite de 20 bytes do HM-10.
+"Desligar" é `RGB:0,0,0`. Os efeitos também são só uma sequência dessas linhas (cerca de 15 por segundo):
+o firmware não precisa saber que eles existem. O envio passa por um throttle de 50 ms (`src/utils/throttle.ts`).
+
+O **brilho global** é aplicado no app: `enviado = cor × brilho / 100`. O firmware não recebe o brilho.
+
+## Efeitos
+
+| Modo | Comportamento |
+|---|---|
+| Arco-íris | o matiz gira 360° em loop |
+| Fade | passa em loop pelas cores salvas (ou pelas 8 predefinições, se houver menos de 2) |
+| Pulso | a cor atual "respira" entre 5% e 100% |
+
+A velocidade vai de 1 (lento) a 10 (rápido). O efeito para ao tocar no modo de novo, ao mexer em qualquer cor,
+ao ir para segundo plano, ao sair da tela e ao desconectar (ao parar, a placa volta à cor estática). Se o app fechar ou o Bluetooth cair no meio, a placa fica na última cor recebida.
+
+## Firmware de exemplo
+
+Em `docs/arduino-esp32-rgb/`:
+
+| Arquivo | Placa e Bluetooth | Plataformas |
+|---|---|---|
+| `rgb_arduino_hc05_hm10.ino` | Arduino Uno + HC-05/HC-06 (Classic) ou HM-10 (BLE) | Android (HC-05/06); Android e iPhone (HM-10) |
+| `rgb_esp32_ble.ino` | qualquer ESP32, inclusive C3/S3 (BLE, serviço Nordic UART) | Android, iPhone e navegador |
+| `rgb_esp32_classic.ino` | ESP32 com Bluetooth Classic (SPP) | Android |
+
+Pontos de atenção:
+
+- ESP32-C3 e ESP32-S3 **não têm Bluetooth Classic**: use o sketch BLE (ele já escolhe pinos próprios para C3/S3 — confira se estão livres na sua placa).
+- O iPhone só enxerga BLE: um HC-05/HC-06 não aparece.
+- No sketch BLE a característica de escrita é a `6E400003-...` (convenção do micro:bit, que é a que o app usa), e não a `...0002` do padrão da Nordic.
+- Cada cor do LED precisa de um resistor (cerca de 220 Ω). O módulo HC-05/HM-10 trabalha com 3,3 V no RX: use divisor de tensão.
+- LED de ânodo comum: troque a constante `COMMON_ANODE` do sketch para `true`.
+- Os sketches não foram compilados nem testados em placa real neste repositório; confira a compilação no Arduino IDE e ajuste pinos/baud rate à sua montagem.
+
+---
+
 # Persistência local
 
 O projeto utiliza:
@@ -4099,6 +4168,16 @@ Chave:
 ```text
 @controlbit_active_profile
 ```
+
+## Cores salvas (Controle RGB)
+
+Chave:
+
+```text
+@dogo_maker_rgb_colors
+```
+
+Lista de até 24 cores `{ id, hex }`; ao passar disso a mais antiga é descartada.
 
 ## Resetando dados de desenvolvimento
 

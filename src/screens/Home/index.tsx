@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ScrollView, Text, View, Image } from "react-native";
 import { Colors, FontFamily } from "../../constants/theme";
 import { ScreenTransition } from "../../components/ScreenTransition";
-import { ChevronRight, Cpu, GamepadDirectional, PencilRuler } from "lucide-react-native";
+import { ChevronRight, Cpu, GamepadDirectional, Palette, PencilRuler } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NeoCard } from "../../components/NeoCard";
 import { RootStackNavigationProp } from "../../types/navigation.types";
@@ -117,6 +117,9 @@ export default function Home() {
     const navigateToCustomControl = () => {
         navigation.navigate("customcontrol");
     };
+    const navigateToRgbControl = () => {
+        navigation.navigate("rgbcontrol");
+    };
 
     return (
         <ScreenTransition>
@@ -159,6 +162,19 @@ export default function Home() {
                                 />
                             }
                             onPress={navigateToCustomControl}
+                        />
+
+                        <NeoCard
+                            variant="white"
+                            title={t('home_rgb_title')}
+                            description={t('home_rgb_desc')}
+                            icon={
+                                <Palette
+                                    size={32}
+                                    color={Colors.dark}
+                                />
+                            }
+                            onPress={navigateToRgbControl}
                         />
                     </View>
 

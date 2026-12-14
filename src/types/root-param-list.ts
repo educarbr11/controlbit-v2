@@ -14,6 +14,7 @@ export type RootStackParamList = {
   tabs: undefined;
   basiccontrol: undefined;
   customcontrol: undefined;
+  rgbcontrol: undefined;
   customplay: {
     initialOrientation?: 'portrait' | 'landscape';
     onReturn?: (orientation: 'portrait' | 'landscape') => void;

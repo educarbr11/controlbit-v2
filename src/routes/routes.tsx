@@ -10,6 +10,7 @@ import HomeScreen from "../screens/Home";
 import BasicControl from "../screens/BasicControl";
 import CustomControl from "../screens/CustomControl";
 import CustomPlay from "../screens/CustomPlay";
+import RgbControl from "../screens/RgbControl";
 
 // ─── Bottom Tabs ──────────────────────────────────────────────────────────────
 
@@ -116,6 +117,13 @@ export function AppNavigator() {
       <StackScreen
         name="customcontrol"
         component={CustomControl}
+        options={{ animation: "slide_from_right", animationDuration: 220 }}
+      />
+
+      {/* Controle RGB — tela de stack aberta pelo card da Home */}
+      <StackScreen
+        name="rgbcontrol"
+        component={RgbControl}
         options={{ animation: "slide_from_right", animationDuration: 220 }}
       />
 
