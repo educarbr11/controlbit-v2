@@ -1,16 +1,8 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
 import { MAX_ALIAS_LENGTH } from '../services/deviceAliasStorage';
-import { Colors, FontFamily, Shadow } from '../constants/theme';
+import { Colors, FontFamily } from '../constants/theme';
 
 interface Props {
   originalName: string;
@@ -20,20 +12,15 @@ interface Props {
 }
 
 /**
- * Sobreposição (não um Modal próprio): é renderizada dentro do Modal da lista,
- * porque Modal sobre Modal no Android às vezes perde o teclado.
+ * Editor em linha: ocupa o lugar da lista dentro da folha do DeviceListModal.
+ * (Sobreposição absoluta e Modal sobre Modal saíram do lugar com o teclado no Android.)
  */
-export default function DeviceAliasModal({ originalName, currentAlias, onSave, onClose }: Props) {
+export default function DeviceAliasEditor({ originalName, currentAlias, onSave, onClose }: Props) {
   const { t } = useLanguage();
   const [text, setText] = useState(currentAlias);
 
   return (
-    <KeyboardAvoidingView
-      style={styles.overlay}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
-      <View style={[styles.card, Shadow.neoSmall]}>
+    <View style={styles.card}>
         <Text style={styles.title}>{t('device_alias_title')}</Text>
         <Text style={styles.original} numberOfLines={1}>{originalName}</Text>
         <TextInput
@@ -51,6 +38,13 @@ export default function DeviceAliasModal({ originalName, currentAlias, onSave, o
         <View style={styles.row}>
           <TouchableOpacity
             style={[styles.btn, { backgroundColor: '#fff' }]}
+            onPress={onClose}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.btnText}>{t('pair_cancel')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.btn, { backgroundColor: '#fff' }]}
             onPress={() => onSave('')}
             activeOpacity={0.8}
           >
@@ -64,23 +58,14 @@ export default function DeviceAliasModal({ originalName, currentAlias, onSave, o
             <Text style={styles.btnText}>{t('device_alias_save')}</Text>
           </TouchableOpacity>
         </View>
-      </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
   card: {
-    backgroundColor: Colors.bg,
-    borderWidth: 3,
-    borderColor: Colors.dark,
-    padding: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     gap: 8,
   },
   title: { fontFamily: FontFamily.title, fontSize: 16, color: Colors.dark },

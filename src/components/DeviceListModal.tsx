@@ -12,11 +12,12 @@ import {
   TextInput,
   Vibration,
   Alert,
+  Keyboard,
 } from 'react-native';
 import { Bluetooth, BluetoothSearching, BluetoothConnected, Pencil, Sparkles, X } from 'lucide-react-native';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useDeviceAlias } from '../context/DeviceAliasContext';
-import DeviceAliasModal from './DeviceAliasModal';
+import DeviceAliasEditor from './DeviceAliasEditor';
 import { useLanguage } from '../context/LanguageContext';
 import { ScannedDevice } from '../types/control.types';
 import { Colors, FontFamily, Shadow } from '../constants/theme';
@@ -64,6 +65,14 @@ export default function DeviceListModal({ onClose }: Props) {
   const { t } = useLanguage();
   const { aliases, setAlias, displayName } = useDeviceAlias();
   const [editing, setEditing] = useState<ScannedDevice | null>(null);
+
+  // O Modal (statusBarTranslucent) não redimensiona com o teclado no Android: sobe a folha à mão
+  const [kbHeight, setKbHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKbHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKbHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   // Lápis e toque longo abrem o mesmo editor de apelido
   const openAlias = (dev: ScannedDevice) => {
@@ -204,9 +213,8 @@ export default function DeviceListModal({ onClose }: Props) {
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={{ flex: 1 }}>
       <TouchableOpacity
-        style={styles.backdrop}
+        style={[styles.backdrop, { paddingBottom: kbHeight }]}
         activeOpacity={1}
         onPress={onClose}
       >
@@ -250,6 +258,15 @@ export default function DeviceListModal({ onClose }: Props) {
             </TouchableOpacity>
           </View>
 
+          {editing ? (
+            <DeviceAliasEditor
+              originalName={editing.name}
+              currentAlias={aliases[editing.id] ?? ''}
+              onSave={(text) => { setAlias(editing.id, text); setEditing(null); }}
+              onClose={() => setEditing(null)}
+            />
+          ) : (
+            <>
           {/* Busca */}
           <View style={styles.searchWrapper}>
             <TextInput
@@ -323,20 +340,13 @@ export default function DeviceListModal({ onClose }: Props) {
               showsVerticalScrollIndicator={false}
             />
           )}
+            </>
+          )}
 
           {/* Safe area bottom */}
-          <View style={{ height: 56, backgroundColor: Colors.bg }} />
+          <View style={{ height: kbHeight ? 0 : 56, backgroundColor: Colors.bg }} />
         </Animated.View>
       </TouchableOpacity>
-      {editing && (
-        <DeviceAliasModal
-          originalName={editing.name}
-          currentAlias={aliases[editing.id] ?? ''}
-          onSave={(text) => { setAlias(editing.id, text); setEditing(null); }}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      </View>
     </Modal>
   );
 }
