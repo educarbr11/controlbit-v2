@@ -66,6 +66,9 @@ export const BluetoothProvider = ({ children }: { children: ReactNode }) => {
   // Timer que encerra a busca; guardado para um scan novo não ser cortado pelo antigo
   const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Subscription dos módulos Classic achados na descoberta
+  const discoverySub = useRef<BluetoothEventSubscription | null>(null);
+
   // Subscription de desconexão clássica
   const classicDisconnectSub = useRef<BluetoothEventSubscription | null>(null);
 
@@ -124,6 +127,8 @@ export const BluetoothProvider = ({ children }: { children: ReactNode }) => {
     if (scanTimer.current) clearTimeout(scanTimer.current);
     scanTimer.current = null;
     manager.stopDeviceScan();
+    discoverySub.current?.remove();
+    discoverySub.current = null;
     if (HAS_CLASSIC) RNBluetoothClassic.cancelDiscovery().catch(() => {});
     setIsScanning(false);
   }, [manager]);
@@ -159,6 +164,24 @@ export const BluetoothProvider = ({ children }: { children: ReactNode }) => {
       console.warn("[BT] Erro ao buscar dispositivos pareados:", err);
     }
 
+    // 1b. Dispositivos Clássicos NÃO pareados — a descoberta emite um evento por módulo achado
+    if (HAS_CLASSIC) {
+      discoverySub.current?.remove();
+      discoverySub.current = RNBluetoothClassic.onDeviceDiscovered(({ device: d }) => {
+        // Sem nome o Android devolve o próprio endereço: são aparelhos aleatórios, não módulos
+        if (d.bonded || !d.name || d.name === d.address) return;
+        setScannedDevices(prev => prev.some(x => x.id === d.address) ? prev : [...prev, {
+          id:   d.address,
+          name: d.name,
+          rssi: (d as any).extra?.rssi ?? -70,
+          type: "classic" as const,
+          bonded: false,
+        }]);
+      });
+      // A promise só termina no fim da busca; erro (ex.: já em descoberta) não derruba o scan BLE
+      RNBluetoothClassic.startDiscovery().catch(() => {});
+    }
+
     // 2. Scan BLE (HM-10, HC-08, Micro:bit…)
     manager.startDeviceScan(null, null, (error, scanned) => {
       if (error) { setIsScanning(false); return; }
@@ -187,6 +210,15 @@ export const BluetoothProvider = ({ children }: { children: ReactNode }) => {
     try {
       // ── Bluetooth Clássico (HC-05 / HC-06) ──────────────────────────────────
       if (deviceInfo.type === "classic") {
+        if (!deviceInfo.bonded) {
+          // shortcut: se o tempo estoura, o receiver de pareamento da lib fica registrado; aceitável, é limpo ao reiniciar o app
+          const paired = await Promise.race([
+            RNBluetoothClassic.pairDevice(deviceInfo.id),
+            new Promise<never>((_, rej) => setTimeout(() => rej(new Error("PAIRING_TIMEOUT")), 60000)),
+          ]);
+          // A lib resolve como sucesso mesmo com PIN errado/cancelado (BOND_NONE): conferir
+          if (!paired?.bonded) throw new Error("PAIRING_FAILED");
+        }
         const connected = await RNBluetoothClassic.connectToDevice(deviceInfo.id);
 
         // Escuta desconexão inesperada
@@ -248,9 +280,12 @@ export const BluetoothProvider = ({ children }: { children: ReactNode }) => {
         manager.cancelDeviceConnection(deviceInfo.id).catch(() => {});
       }
       setIsConnecting(false);
+      const pairing = e instanceof Error && e.message.startsWith("PAIRING_");
       Alert.alert(
-        "Erro de Conexão",
-        "Não foi possível conectar ao dispositivo.\n\nPara HC-05/HC-06, certifique-se de que o módulo está pareado nas configurações do Android.",
+        pairing ? "Pareamento não concluído" : "Erro de Conexão",
+        pairing
+          ? "Confira o PIN do módulo (padrão 1234 ou 0000), se ele está ligado e perto do celular, e tente de novo."
+          : "Não foi possível conectar ao dispositivo.\n\nPara HC-05/HC-06, confira se o módulo está ligado e perto do celular.",
       );
     }
   }, [manager, stopScan]);

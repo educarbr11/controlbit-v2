@@ -150,6 +150,10 @@ export const translations = {
         device_alias_hint: 'Aparece só neste app. O dispositivo não é alterado.',
         device_alias_save: 'SALVAR',
         device_alias_clear: 'LIMPAR',
+        pair_title: 'Parear módulo',
+        pair_body: 'O Android vai pedir o PIN do módulo. O padrão do HC-05/HC-06 é 1234 (ou 0000).',
+        pair_cancel: 'CANCELAR',
+        pair_confirm: 'PAREAR',
     },
 
     es: {
@@ -301,6 +305,10 @@ export const translations = {
         device_alias_hint: 'Solo aparece en esta app. El dispositivo no se modifica.',
         device_alias_save: 'GUARDAR',
         device_alias_clear: 'LIMPIAR',
+        pair_title: 'Emparejar módulo',
+        pair_body: 'Android pedirá el PIN del módulo. El estándar del HC-05/HC-06 es 1234 (o 0000).',
+        pair_cancel: 'CANCELAR',
+        pair_confirm: 'EMPAREJAR',
     },
 
     en: {
@@ -452,6 +460,10 @@ export const translations = {
         device_alias_hint: 'Only shown in this app. The device itself is not changed.',
         device_alias_save: 'SAVE',
         device_alias_clear: 'CLEAR',
+        pair_title: 'Pair module',
+        pair_body: "Android will ask for the module's PIN. The HC-05/HC-06 default is 1234 (or 0000).",
+        pair_cancel: 'CANCEL',
+        pair_confirm: 'PAIR',
     },
 } as const satisfies Record<Language, Record<string, string>>;
 

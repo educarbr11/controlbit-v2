@@ -11,11 +11,13 @@ import {
   ActivityIndicator,
   TextInput,
   Vibration,
+  Alert,
 } from 'react-native';
 import { Bluetooth, BluetoothSearching, BluetoothConnected, Pencil, Sparkles, X } from 'lucide-react-native';
 import { useBluetooth } from '../context/BluetoothContext';
 import { useDeviceAlias } from '../context/DeviceAliasContext';
 import DeviceAliasModal from './DeviceAliasModal';
+import { useLanguage } from '../context/LanguageContext';
 import { ScannedDevice } from '../types/control.types';
 import { Colors, FontFamily, Shadow } from '../constants/theme';
 
@@ -59,6 +61,7 @@ export default function DeviceListModal({ onClose }: Props) {
     useBluetooth();
   const isScanning = status === 'scanning';
   const isConnecting = status === 'connecting';
+  const { t } = useLanguage();
   const { aliases, setAlias, displayName } = useDeviceAlias();
   const [editing, setEditing] = useState<ScannedDevice | null>(null);
 
@@ -130,9 +133,20 @@ export default function DeviceListModal({ onClose }: Props) {
     };
   }, [isScanning]);
 
-  const handleConnect = async (dev: ScannedDevice) => {
-    await connectToDevice(dev);
-    onClose();
+  const handleConnect = (dev: ScannedDevice) => {
+    const go = async () => {
+      await connectToDevice(dev);
+      onClose();
+    };
+    // Módulo Classic novo: o Android vai pedir o PIN; avisar qual usar antes do diálogo dele
+    if (dev.type === 'classic' && !dev.bonded) {
+      Alert.alert(t('pair_title'), t('pair_body'), [
+        { text: t('pair_cancel'), style: 'cancel' },
+        { text: t('pair_confirm'), onPress: go },
+      ]);
+    } else {
+      go();
+    }
   };
 
   const renderDevice = ({ item }: { item: ScannedDevice; index: number }) => {

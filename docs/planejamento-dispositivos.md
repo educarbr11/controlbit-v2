@@ -100,7 +100,7 @@ Num aparelho Android 9, 12 e 14 com HC‑05 real:
 
 ### Implementação (Meta A)
 - `startScan`: além de `getBondedDevices()`, chamar `discoverDevices()` (12 s, mesma janela) e acrescentar resultados com `type:'classic', bonded:false` (dedup por `id`, como o BLE faz). Hoje o campo `bonded` já existe e o filtro NOVOS/PAREADOS passa a fazer sentido também para Classic.
-- `pairAndConnect(device, pin)` no contexto: `pairDevice(id)` → `connectToDevice(id)`; erros mapeados para mensagem clara (PIN errado / módulo longe / já em uso).
+- `pairAndConnect(device, pin)` no contexto: `pairDevice(id)` → **checar `bonded === true`** → `connectToDevice(id)`. A biblioteca resolve a promise como sucesso mesmo com PIN errado/cancelado (`BOND_NONE`) e não tem timeout: o app precisa checar o `bonded` e impor ~60 s. Erros mapeados para mensagem clara (PIN errado / módulo longe / já em uso). Detalhes em [spike-pin-pareamento.md](spike-pin-pareamento.md).
 - `DeviceListModal`: tocar em Classic **não pareado** abre `PairPinModal` (campo numérico, pré‑preenchido `1234`, atalho para `0000`); pareado ou BLE conecta direto como hoje.
 - Trocar o texto do alerta de erro: deixa de mandar às configurações do Android; sugere conferir o PIN.
 - `cancelDiscovery()` antes de parear (discovery ativa deixa o pareamento lento/instável) — já é feito em `stopScan`, que `connectToDevice` chama.
