@@ -9,6 +9,7 @@ export interface SavedColor {
 export const MAX_SAVED_COLORS = 24;
 
 const STORAGE_KEY = '@dogo_maker_rgb_colors';
+const SWAP_KEY = '@dogo_maker_rgb_swap_gb';
 
 const persist = async (colors: SavedColor[]) => {
   try {
@@ -63,5 +64,23 @@ export const RgbColorStorage = {
     const next = (await RgbColorStorage.getColors()).filter((c) => c.id !== id);
     await persist(next);
     return next;
+  },
+
+  /** Troca verde/azul no envio. Ligada por padrão. */
+  getSwapGB: async (): Promise<boolean> => {
+    try {
+      return (await AsyncStorage.getItem(SWAP_KEY)) !== '0';
+    } catch (e) {
+      console.error('Failed to load rgb swap', e);
+      return true;
+    }
+  },
+
+  setSwapGB: async (on: boolean): Promise<void> => {
+    try {
+      await AsyncStorage.setItem(SWAP_KEY, on ? '1' : '0');
+    } catch (e) {
+      console.error('Failed to save rgb swap', e);
+    }
   },
 };

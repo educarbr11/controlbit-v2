@@ -133,3 +133,7 @@ test('effectFrame: cada modo usa a função certa e fecha o ciclo', () => {
   assert.deepEqual(c.effectFrame('fade', red, [red, blue], 1), blue); // 1 ciclo = 1 transição
   assert.deepEqual(c.effectFrame('fade', red, [red, blue], 2), red);
 });
+
+test('swapGreenBlue troca G e B e mantém R', () => {
+  assert.deepEqual(c.swapGreenBlue({ r: 255, g: 128, b: 0 }), { r: 255, g: 0, b: 128 });
+});

@@ -53,6 +53,9 @@ export function applyBrightness(rgb: Rgb, pct: number): Rgb {
   return { r: clamp255(rgb.r * k), g: clamp255(rgb.g * k), b: clamp255(rgb.b * k) };
 }
 
+/** Para LEDs cujas pernas de verde e azul estão em ordem trocada. */
+export const swapGreenBlue = ({ r, g, b }: Rgb): Rgb => ({ r, g: b, b: g });
+
 /** Linha enviada à placa. O sendCommand acrescenta o "\n". */
 export const formatRgbCommand = ({ r, g, b }: Rgb): string =>
   `RGB:${clamp255(r)},${clamp255(g)},${clamp255(b)}`;

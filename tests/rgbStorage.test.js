@@ -52,3 +52,11 @@ test('leitura normaliza hex minúsculo e remove duplicatas já salvas', async ()
   assert.deepEqual(await RgbColorStorage.getColors(), [{ id: 'a', hex: '#FF0000' }]);
   assert.equal((await RgbColorStorage.addColor('#ff0000')).length, 1);
 });
+
+test('troca verde/azul vem ligada por padrão e persiste', async () => {
+  assert.equal(await RgbColorStorage.getSwapGB(), true);
+  await RgbColorStorage.setSwapGB(false);
+  assert.equal(await RgbColorStorage.getSwapGB(), false);
+  await RgbColorStorage.setSwapGB(true);
+  assert.equal(await RgbColorStorage.getSwapGB(), true);
+});

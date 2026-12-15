@@ -10,7 +10,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import BluetoothStatusButton from '../../components/BluetoothButton';
 import { useRgbSender } from '../../hooks/useRgbSender';
 import { useRgbEffect } from '../../hooks/useRgbEffect';
-import { applyBrightness, formatRgbCommand, hexToRgb, rgbToHex, EffectMode, Rgb } from '../../utils/color';
+import { applyBrightness, formatRgbCommand, swapGreenBlue, hexToRgb, rgbToHex, EffectMode, Rgb } from '../../utils/color';
 import { RgbColorStorage, SavedColor } from '../../services/rgbColorStorage';
 import RgbSliders from './RgbSliders';
 import ColorWheel from './ColorWheel';
@@ -39,7 +39,10 @@ export default function RgbControl() {
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
   const { isConnected, sendCommand } = useBluetooth();
-  const sender = useRgbSender();
+
+  const [swapGB, setSwapGB] = useState(true);
+  const swapRef = useRef(true);
+  const sender = useRgbSender(swapRef);
 
   const [color, setColor] = useState<Rgb>(INITIAL_COLOR);
   const [brightness, setBrightness] = useState(100);
@@ -62,6 +65,7 @@ export default function RgbControl() {
 
   useEffect(() => {
     RgbColorStorage.getColors().then(setSaved);
+    RgbColorStorage.getSwapGB().then((v) => { swapRef.current = v; setSwapGB(v); });
   }, []);
 
   // Para o efeito. sendStatic: volta à cor estática (parada manual, segundo plano, etc.);
@@ -119,7 +123,8 @@ export default function RgbControl() {
   sendRef.current = sendCommand;
   useEffect(() => () => {
     if (modeRef.current) {
-      sendRef.current(formatRgbCommand(applyBrightness(colorRef.current, brightnessRef.current)));
+      const rgb = applyBrightness(colorRef.current, brightnessRef.current);
+      sendRef.current(formatRgbCommand(swapRef.current ? swapGreenBlue(rgb) : rgb));
     }
   }, []);
 
@@ -150,6 +155,16 @@ export default function RgbControl() {
     if (turningOff) stopEffect(false);
     setIsOff(turningOff);
     sender.push(turningOff ? { r: 0, g: 0, b: 0 } : applyBrightness(colorRef.current, brightnessRef.current));
+    sender.flush();
+  };
+
+  const toggleSwap = () => {
+    const next = !swapRef.current;
+    swapRef.current = next;
+    setSwapGB(next);
+    RgbColorStorage.setSwapGB(next);
+    if (modeRef.current) return; // o efeito reenvia no próximo quadro
+    sender.push(isOff ? { r: 0, g: 0, b: 0 } : applyBrightness(colorRef.current, brightnessRef.current));
     sender.flush();
   };
 
@@ -381,6 +396,33 @@ export default function RgbControl() {
               </Text>
             </>
           )}
+        </View>
+
+        {/* Trocar verde/azul */}
+        <View style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: FontFamily.title, fontSize: 12, letterSpacing: 1, color: Colors.dark }}>
+              {t('rgb_swap_gb')}
+            </Text>
+            <Text style={{ fontFamily: FontFamily.mono, fontSize: 10, color: Colors.dark, marginTop: 4 }}>
+              {t('rgb_swap_gb_hint')}
+            </Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="switch"
+            accessibilityState={{ checked: swapGB }}
+            accessibilityLabel={t('rgb_swap_gb')}
+            onPress={toggleSwap}
+            activeOpacity={0.85}
+            style={{
+              minWidth: 64, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 10,
+              backgroundColor: swapGB ? Colors.green : Colors.white, borderWidth: 3, borderColor: Colors.dark,
+            }}
+          >
+            <Text style={{ fontFamily: FontFamily.title, fontSize: 12, color: Colors.dark }}>
+              {t(swapGB ? 'rgb_swap_on' : 'rgb_swap_off')}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Desligar / ligar */}
