@@ -11,6 +11,7 @@ import {
   BluetoothSearching,
 } from 'lucide-react-native';
 import { useBluetooth } from '../context/BluetoothContext';
+import { useDeviceAlias } from '../context/DeviceAliasContext';
 import DeviceListModal from './DeviceListModal';
 import BluetoothOffModal from './BluetoothOffModal';
 import { Colors, FontFamily, Shadow } from '../constants/theme';
@@ -23,6 +24,7 @@ import { Colors, FontFamily, Shadow } from '../constants/theme';
  */
 export default function BluetoothStatusButton() {
   const { status, device, disconnect, bluetoothEnabled } = useBluetooth();
+  const { displayName } = useDeviceAlias();
   const [showDeviceModal, setShowDeviceModal] = useState(false);
   const [showOffModal, setShowOffModal] = useState(false);
 
@@ -58,7 +60,7 @@ export default function BluetoothStatusButton() {
 
   const getLabel = () => {
     if (status === 'connected')
-      return device?.name?.replace('micro:bit ', '') || 'BIT';
+      return displayName(device?.id, device?.name ?? '').replace('micro:bit ', '') || 'BIT';
     if (status === 'scanning') return 'SCAN';
     if (status === 'connecting') return '...';
     return 'BLE';

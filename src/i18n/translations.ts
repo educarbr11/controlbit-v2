@@ -146,6 +146,10 @@ export const translations = {
         web_bt_ios_open_bluefy: 'ABRIR BLUEFY NA APP STORE',
         web_bt_ios_alt_webble: 'Alternativa paga: WebBLE',
         web_bt_ok: 'ENTENDI',
+        device_alias_title: 'APELIDO',
+        device_alias_hint: 'Aparece só neste app. O dispositivo não é alterado.',
+        device_alias_save: 'SALVAR',
+        device_alias_clear: 'LIMPAR',
     },
 
     es: {
@@ -293,6 +297,10 @@ export const translations = {
         web_bt_ios_open_bluefy: 'ABRIR BLUEFY EN LA APP STORE',
         web_bt_ios_alt_webble: 'Alternativa de pago: WebBLE',
         web_bt_ok: 'ENTENDIDO',
+        device_alias_title: 'APODO',
+        device_alias_hint: 'Solo aparece en esta app. El dispositivo no se modifica.',
+        device_alias_save: 'GUARDAR',
+        device_alias_clear: 'LIMPIAR',
     },
 
     en: {
@@ -440,6 +448,10 @@ export const translations = {
         web_bt_ios_open_bluefy: 'OPEN BLUEFY IN THE APP STORE',
         web_bt_ios_alt_webble: 'Paid alternative: WebBLE',
         web_bt_ok: 'GOT IT',
+        device_alias_title: 'NICKNAME',
+        device_alias_hint: 'Only shown in this app. The device itself is not changed.',
+        device_alias_save: 'SAVE',
+        device_alias_clear: 'CLEAR',
     },
 } as const satisfies Record<Language, Record<string, string>>;
 

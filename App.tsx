@@ -7,6 +7,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { Routes } from './src/routes';
 import * as Font from "expo-font";
 import { BluetoothProvider } from "./src/context/BluetoothContext";
+import { DeviceAliasProvider } from "./src/context/DeviceAliasContext";
 import { LanguageProvider } from "./src/context/LanguageContext";
 
 
@@ -46,9 +47,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <LanguageProvider>
-        <BluetoothProvider>
-          <Routes />
-        </BluetoothProvider>
+        <DeviceAliasProvider>
+          <BluetoothProvider>
+            <Routes />
+          </BluetoothProvider>
+        </DeviceAliasProvider>
       </LanguageProvider>
     </SafeAreaProvider>
   );

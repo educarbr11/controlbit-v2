@@ -10,9 +10,12 @@ import {
   Easing,
   ActivityIndicator,
   TextInput,
+  Vibration,
 } from 'react-native';
-import { Bluetooth, BluetoothSearching, BluetoothConnected, Sparkles, X } from 'lucide-react-native';
+import { Bluetooth, BluetoothSearching, BluetoothConnected, Pencil, Sparkles, X } from 'lucide-react-native';
 import { useBluetooth } from '../context/BluetoothContext';
+import { useDeviceAlias } from '../context/DeviceAliasContext';
+import DeviceAliasModal from './DeviceAliasModal';
 import { ScannedDevice } from '../types/control.types';
 import { Colors, FontFamily, Shadow } from '../constants/theme';
 
@@ -56,6 +59,14 @@ export default function DeviceListModal({ onClose }: Props) {
     useBluetooth();
   const isScanning = status === 'scanning';
   const isConnecting = status === 'connecting';
+  const { aliases, setAlias, displayName } = useDeviceAlias();
+  const [editing, setEditing] = useState<ScannedDevice | null>(null);
+
+  // Lápis e toque longo abrem o mesmo editor de apelido
+  const openAlias = (dev: ScannedDevice) => {
+    Vibration.vibrate(15);
+    setEditing(dev);
+  };
 
   // Busca + filtro
   const [search, setSearch] = useState('');
@@ -65,7 +76,7 @@ export default function DeviceListModal({ onClose }: Props) {
     const query = search.trim().toLowerCase();
 
     const filtered = scannedDevices.filter((d) => {
-      if (query && !d.name.toLowerCase().includes(query)) return false;
+      if (query && !`${d.name} ${aliases[d.id] ?? ''}`.toLowerCase().includes(query)) return false;
       if (filterMode === 'novos' && d.bonded) return false;
       if (filterMode === 'pareados' && !d.bonded) return false;
       return true;
@@ -77,7 +88,7 @@ export default function DeviceListModal({ onClose }: Props) {
       const bTop = isRecognized(b.name) && !b.bonded ? 1 : 0;
       return bTop - aTop;
     });
-  }, [scannedDevices, search, filterMode]);
+  }, [scannedDevices, search, filterMode, aliases]);
 
   // Animação de slide up
   const slideAnim = React.useRef(new Animated.Value(500)).current;
@@ -126,11 +137,14 @@ export default function DeviceListModal({ onClose }: Props) {
 
   const renderDevice = ({ item }: { item: ScannedDevice; index: number }) => {
     const highlighted = isRecognized(item.name) && !item.bonded;
+    const alias = aliases[item.id];
     return (
       <TouchableOpacity
         style={[styles.deviceRow, highlighted && styles.deviceRowHighlighted]}
         activeOpacity={0.85}
         onPress={() => handleConnect(item)}
+        onLongPress={() => openAlias(item)}
+        delayLongPress={400}
       >
         <View style={[styles.deviceIconBox, { backgroundColor: item.type === 'classic' ? '#1A6B32' : '#0066FF' }]}>
           <BluetoothConnected size={18} color="#fff" strokeWidth={2.5} />
@@ -138,7 +152,7 @@ export default function DeviceListModal({ onClose }: Props) {
         <View style={styles.deviceInfo}>
           <View style={styles.deviceNameRow}>
             <Text style={styles.deviceName} numberOfLines={1}>
-              {item.name}
+              {displayName(item.id, item.name)}
             </Text>
             {highlighted && (
               <View style={styles.recognizedBadge}>
@@ -148,9 +162,17 @@ export default function DeviceListModal({ onClose }: Props) {
             )}
           </View>
           <Text style={styles.deviceId} numberOfLines={1}>
-            {item.id}
+            {alias ? `${item.name} · ${item.id}` : item.id}
           </Text>
         </View>
+        <TouchableOpacity
+          style={styles.editBtn}
+          onPress={() => openAlias(item)}
+          activeOpacity={0.6}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+        >
+          <Pencil size={16} color={Colors.dark} strokeWidth={2.5} />
+        </TouchableOpacity>
         <View style={{ alignItems: 'flex-end', gap: 4 }}>
           <View style={[styles.typeBadge, { backgroundColor: item.type === 'classic' ? '#1A6B32' : '#0066FF' }]}>
             <Text style={styles.typeBadgeText}>{item.type === 'classic' ? 'SPP' : 'BLE'}</Text>
@@ -168,6 +190,7 @@ export default function DeviceListModal({ onClose }: Props) {
       onRequestClose={onClose}
       statusBarTranslucent
     >
+      <View style={{ flex: 1 }}>
       <TouchableOpacity
         style={styles.backdrop}
         activeOpacity={1}
@@ -291,6 +314,15 @@ export default function DeviceListModal({ onClose }: Props) {
           <View style={{ height: 56, backgroundColor: Colors.bg }} />
         </Animated.View>
       </TouchableOpacity>
+      {editing && (
+        <DeviceAliasModal
+          originalName={editing.name}
+          currentAlias={aliases[editing.id] ?? ''}
+          onSave={(text) => { setAlias(editing.id, text); setEditing(null); }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      </View>
     </Modal>
   );
 }
@@ -441,6 +473,13 @@ const styles = StyleSheet.create({
     height: 40,
     borderWidth: 2,
     borderColor: Colors.dark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  editBtn: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
