@@ -61,11 +61,16 @@ jobs:
             <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
           </dict></plist>
           PLIST
-          xcodebuild -exportArchive \
-            -archivePath $RUNNER_TEMP/app.xcarchive \
-            -exportOptionsPlist $RUNNER_TEMP/export.plist \
-            -exportPath $RUNNER_TEMP/out \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 \
-            -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
-            -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }}
+          # A API da Apple às vezes devolve 502; tenta de novo antes de falhar.
+          for i in 1 2 3; do
+            xcodebuild -exportArchive \
+              -archivePath $RUNNER_TEMP/app.xcarchive \
+              -exportOptionsPlist $RUNNER_TEMP/export.plist \
+              -exportPath $RUNNER_TEMP/out \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath ~/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 \
+              -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
+              -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }} && exit 0
+            echo "Tentativa $i falhou"; sleep $((i * 30))
+          done
+          exit 1
