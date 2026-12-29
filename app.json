@@ -89,6 +89,7 @@
       ],
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withR8Optimize",
+      "./plugins/withVoiceBackupRules",
       [
         "expo-build-properties",
         {
