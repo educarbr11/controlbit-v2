@@ -1,0 +1,223 @@
+diff --git a/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt b/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt
+index c2c4d64..1f08e52 100644
+--- a/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt
++++ b/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt
+@@ -1,5 +1,11 @@
+ package com.vosk
+ 
++import android.annotation.SuppressLint
++import android.media.AudioFormat
++import android.media.AudioRecord
++import android.media.MediaRecorder
++import android.os.Handler
++import android.os.Looper
+ import android.util.Log
+ import com.facebook.react.bridge.Promise
+ import com.facebook.react.bridge.ReactApplicationContext
+@@ -12,7 +18,6 @@ import org.json.JSONObject
+ import org.vosk.Model
+ import org.vosk.Recognizer
+ import org.vosk.android.RecognitionListener
+-import org.vosk.android.SpeechService
+ import org.vosk.android.StorageService
+ import com.vosk.NativeVoskSpec
+ 
+@@ -21,11 +26,12 @@ class VoskModule(reactContext: ReactApplicationContext) :
+         NativeVoskSpec(reactContext), RecognitionListener {
+ 
+   private var model: Model? = null
+-  private var speechService: SpeechService? = null
++  private var speechService: GainSpeechService? = null
+   private var context: ReactApplicationContext? = reactContext
+   private var recognizer: Recognizer? = null
+   private var sampleRate = 16000.0f
+   private var isStopping = false
++  private val main = Handler(Looper.getMainLooper())
+ 
+   override fun getName(): String {
+     return NAME
+@@ -45,10 +51,8 @@ class VoskModule(reactContext: ReactApplicationContext) :
+     // Get text data from string object
+     val text = parseHypothesis(hypothesis)
+ 
+-    // Send event if data found
+-    if (!text.isNullOrEmpty()) {
+-      emitOnFinalResult(text)
+-    }
++    // Sempre emite, mesmo vazio: o app usa o evento para saber que a escuta terminou
++    emitOnFinalResult(text ?: "")
+   }
+ 
+   override fun onPartialResult(hypothesis: String) {
+@@ -62,11 +66,12 @@ class VoskModule(reactContext: ReactApplicationContext) :
+   }
+ 
+   override fun onError(e: Exception) {
++    cleanFinished()
+     emitOnError(e.toString())
+   }
+ 
+   override fun onTimeout() {
+-    cleanRecognizer()
++    cleanFinished()
+     emitOnTimeout()
+   }
+ 
+@@ -130,6 +135,7 @@ class VoskModule(reactContext: ReactApplicationContext) :
+     }
+   }
+ 
++  @Synchronized
+   override fun start(options: ReadableMap?, promise: Promise) {
+     if (model == null) {
+       promise.reject(IOException("Model is not loaded yet"))
+@@ -146,7 +152,7 @@ class VoskModule(reactContext: ReactApplicationContext) :
+               } else {
+                 Recognizer(model, sampleRate)
+               }
+-      speechService = SpeechService(recognizer, sampleRate)
++      speechService = GainSpeechService(recognizer!!, sampleRate.toInt(), main)
+       val started =
+               if (options != null && options.hasKey("timeout") && !options.isNull("timeout")) {
+                 speechService?.startListening(this, options.getInt("timeout")) ?: false
+@@ -159,12 +165,18 @@ class VoskModule(reactContext: ReactApplicationContext) :
+         cleanRecognizer()
+         promise.reject(IOException("Recognizer couldn't be started"))
+       }
+-    } catch (e: IOException) {
++    } catch (e: Exception) {
+       cleanRecognizer()
+       promise.reject(e)
+     }
+   }
+ 
++  /** O aviso de fim chega atrasado pela main thread: não pode encerrar uma escuta iniciada depois. */
++  @Synchronized
++  private fun cleanFinished() {
++    if (speechService?.running == false) cleanRecognizer()
++  }
++
+   private fun cleanRecognizer() {
+     synchronized(this) {
+       if (isStopping) {
+@@ -211,6 +223,13 @@ class VoskModule(reactContext: ReactApplicationContext) :
+     cleanModel()
+   }
+ 
++  /** Sem isto, recarregar ou destruir o app durante a escuta deixaria o microfone aberto. */
++  override fun invalidate() {
++    unload()
++    main.removeCallbacksAndMessages(null) // emitir evento depois daqui acessaria memória já liberada
++    super.invalidate()
++  }
++
+   override fun addListener(type: String?) {
+     // Keep: Required for RN built in Event Emitter Calls.
+   }
+@@ -223,3 +242,106 @@ class VoskModule(reactContext: ReactApplicationContext) :
+     const val NAME = "Vosk"
+   }
+ }
++
++/**
++ * Substitui o SpeechService do Vosk, que grava sem ganho automático: fala baixa era tratada
++ * como silêncio. Aqui cada bloco de 100 ms é amplificado antes de ir para o reconhecedor.
++ */
++@SuppressLint("MissingPermission")
++private class GainSpeechService(
++        private val recognizer: Recognizer,
++        private val sampleRate: Int,
++        private val main: Handler
++) {
++  private val block = sampleRate / 10
++  private var worker: Thread? = null
++  @Volatile
++  var running = false
++    private set
++
++  private val recorder =
++          AudioRecord(
++                  MediaRecorder.AudioSource.VOICE_RECOGNITION,
++                  sampleRate,
++                  AudioFormat.CHANNEL_IN_MONO,
++                  AudioFormat.ENCODING_PCM_16BIT,
++                  maxOf(
++                          block * 8,
++                          AudioRecord.getMinBufferSize(
++                                  sampleRate,
++                                  AudioFormat.CHANNEL_IN_MONO,
++                                  AudioFormat.ENCODING_PCM_16BIT
++                          )
++                  )
++          )
++
++  init {
++    if (recorder.state != AudioRecord.STATE_INITIALIZED) {
++      recorder.release()
++      throw IOException("Failed to initialize recorder. Microphone might be already in use.")
++    }
++  }
++
++  fun startListening(listener: RecognitionListener, timeoutMs: Int = -1): Boolean {
++    if (worker != null) return false
++    recorder.startRecording()
++    if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) return false
++    running = true
++    worker = Thread({ listen(listener, timeoutMs) }, "VoskRecorder").also { it.start() }
++    return true
++  }
++
++  private fun listen(listener: RecognitionListener, timeoutMs: Int) {
++    val buffer = ShortArray(block)
++    var envelope = 0.1f
++    var remaining = if (timeoutMs < 0) Long.MAX_VALUE else timeoutMs.toLong() * sampleRate / 1000
++    try {
++      while (running && remaining > 0) {
++        val n = recorder.read(buffer, 0, block)
++        if (n < 0) throw IOException("error reading audio buffer")
++        remaining -= n
++        envelope = amplify(buffer, n, envelope)
++        if (recognizer.acceptWaveForm(buffer, n)) {
++          val result = recognizer.result
++          main.post { listener.onResult(result) }
++        } else {
++          val partial = recognizer.partialResult
++          main.post { listener.onPartialResult(partial) }
++        }
++      }
++      if (running) {
++        running = false
++        main.post { listener.onTimeout() }
++      } else {
++        val result = recognizer.finalResult
++        main.post { listener.onFinalResult(result) }
++      }
++    } catch (e: Exception) {
++      running = false
++      main.post { listener.onError(e) }
++    } finally {
++      recorder.stop()
++    }
++  }
++
++  /** Leva o pico do bloco a ~0,5; o piso do envelope limita o ganho a 12x para não inflar o ruído. */
++  private fun amplify(buffer: ShortArray, n: Int, previous: Float): Float {
++    var peak = 0
++    for (i in 0 until n) peak = maxOf(peak, Math.abs(buffer[i].toInt()))
++    val envelope = maxOf(peak / 32767f, 0.03f, previous * 0.97f)
++    val gain = minOf(12f, 0.5f / envelope)
++    for (i in 0 until n) {
++      buffer[i] = (buffer[i] * gain).toInt().coerceIn(-32768, 32767).toShort()
++    }
++    return envelope
++  }
++
++  /** O bloco em curso ainda é processado, então a última sílaba não se perde. */
++  fun stop() {
++    running = false
++    worker?.join()
++    worker = null
++  }
++
++  fun shutdown() = recorder.release()
++}

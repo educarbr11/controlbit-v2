@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# modelo de voz da prova (Fase 0)
+/assets/model-*

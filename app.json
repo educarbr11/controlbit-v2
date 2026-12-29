@@ -37,7 +37,8 @@
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.BLUETOOTH_SCAN",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "blockedPermissions": [
         "android.permission.ACTIVITY_RECOGNITION"
@@ -80,6 +81,12 @@
           "bluetoothAlwaysPermission": "O ControlBit precisa do Bluetooth para se comunicar com o micro:bit."
         }
       ],
+      [
+        "react-native-vosk",
+        {
+          "iOSMicrophonePermission": "O ControlBit usa o microfone para reconhecer comandos de voz. O áudio é processado no aparelho e não é gravado nem enviado."
+        }
+      ],
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withR8Optimize",
       [
@@ -88,6 +95,7 @@
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.sun.jna.** { *; }\n-keepclassmembers class * extends com.sun.jna.** { public *; }\n-dontwarn java.awt.**\n-keep class org.vosk.** { *; }",
             "extraProperties": [
               {
                 "key": "android.r8.optimizedResourceShrinking",

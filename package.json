@@ -31,6 +31,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
+    "react-native-vosk": "2.2.0",
     "react-native-web": "^0.21.2",
     "tailwindcss": "^3.4.19"
   },
