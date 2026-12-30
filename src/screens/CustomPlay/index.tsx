@@ -18,6 +18,7 @@ import {
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { ControlButton, ControlProfile } from '../../types/control.types';
 import { CommandStorage } from '../../services/storage';
+import { BasicCommandStorage } from '../../services/basicCommandStorage';
 import { useBluetooth } from '../../context/BluetoothContext';
 import DraggableButton from '../../components/DraggableButton';
 import BluetoothStatusButton from '../../components/BluetoothButton';
@@ -29,7 +30,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useVoiceControl } from '../../hooks/useVoiceControl';
 import VoiceButton from '../../components/VoiceButton';
 import VoiceMessage from '../../components/VoiceMessage';
-import { buttonVoiceCommands } from '../../utils/voiceCommand';
+import { DEFAULT_TURN_SECONDS, buttonVoiceCommands } from '../../utils/voiceCommand';
 import MobileRotateIcon from '../../components/icons/MobileRotateIcon';
 
 export default function CustomPlay() {
@@ -76,7 +77,15 @@ export default function CustomPlay() {
   }, [sendCommand]);
 
   const voiceCommands = useMemo(() => buttonVoiceCommands(buttons, language), [buttons, language]);
-  const voice = useVoiceControl({ commands: voiceCommands, onCommand: transmit, onStop: transmitStop });
+  const [turnSeconds, setTurnSeconds] = useState(DEFAULT_TURN_SECONDS);
+  useEffect(() => { BasicCommandStorage.getTurnSeconds().then(setTurnSeconds); }, []);
+  const voice = useVoiceControl({
+    commands: voiceCommands,
+    connected: isConnected,
+    turnSeconds,
+    onCommand: transmit,
+    onStop: transmitStop,
+  });
   const { cancel: cancelVoice } = voice;
 
   // Um toque manual assume o controle do tempo iniciado pela voz

@@ -62,7 +62,7 @@ test('dois comandos diferentes não movem nada; repetir o mesmo vale', () => {
 
 test('sobrou palavra que não é comando: nada se move', () => {
   for (const [text, lang] of [
-    ['vá para todos os lados', 'pt'], ['vá para a sala', 'pt'], ['frente [unk]', 'pt'], ['faça um quadrado', 'pt'],
+    ['vá para todos', 'pt'], ['vá para a sala', 'pt'], ['frente [unk]', 'pt'], ['faça uma casa', 'pt'],
     ['que hora', 'pt'], ['', 'pt'], ['ve a la mesa', 'es'], ['go to the table', 'en'], ['forward everywhere', 'en'],
   ]) assert.deepEqual(basic(text, lang), { kind: 'unknown' }, text);
 });
@@ -154,4 +154,45 @@ test('botão "UNK" não é acionado por fala desconhecida', () => {
 test('nome com acento decomposto ou igual a propriedade de objeto', () => {
   assert.deepEqual(says(['Tra\u0301s'], 'vá para trás'), step('C0'));
   assert.deepEqual(custom(['Constructor']).map((c) => c.phrases), [['constructor']]);
+});
+
+const basicSteps = (text, lang = 'pt', turn) => {
+  const r = v.parseVoice(text, v.basicVoiceCommands(BASIC, lang), lang, turn);
+  return r.kind === 'steps' ? r.steps.map((s) => `${s.command}${s.seconds}`).join(' ') : r.kind;
+};
+
+test('sequências nos 3 idiomas', () => {
+  const { up, down, left } = BASIC;
+  assert.equal(basicSteps('vá para frente por três segundos e depois para a esquerda'), `${up}3 ${left}2`);
+  assert.equal(basicSteps('frente então esquerda depois trás por um minuto'), 'tooLong');
+  assert.equal(basicSteps('adelante por tres segundos y luego izquierda', 'es'), `${up}3 ${left}2`);
+  assert.equal(basicSteps('go forward for three seconds and then turn left then back', 'en'), `${up}3 ${left}2 ${down}2`);
+});
+
+test('sequência com um passo ruim não move nada', () => {
+  for (const text of ['frente depois casa', 'frente depois', 'depois frente', 'frente depois depois trás', 'frente depois para', 'frente depois faça um quadrado', 'frente depois [unk]'])
+    assert.equal(basicSteps(text), 'unknown', text);
+  assert.equal(basicSteps('frente depois trás esquerda'), 'multiple');
+  assert.equal(basicSteps('frente depois pare'), 'stop');
+  assert.equal(basicSteps(Array(11).fill('frente').join(' depois ')), 'tooLong');
+  assert.equal(basicSteps(Array(10).fill('frente').join(' depois ')).split(' ').length, 10);
+});
+
+test('figuras: nos 3 idiomas, com o tempo de giro do robô', () => {
+  const { up, right, down, left } = BASIC;
+  const square = Array(4).fill(`${up}2 ${right}0.5`).join(' ');
+  assert.equal(basicSteps('faça um quadrado com os movimentos', 'pt', 0.5), square);
+  assert.equal(basicSteps('haz un cuadrado', 'es', 0.5), square);
+  assert.equal(basicSteps('make a square', 'en', 0.5), square);
+  assert.equal(basicSteps('vá para todos os lados'), `${up}1 ${down}1 ${left}1 ${right}1`);
+  for (const text of ['faça um', 'faça um quadrado casa', 'quadrado por dez segundos', 'todos lados']) assert.equal(basicSteps(text), 'unknown', text);
+});
+
+test('figuras no Customizável só com as direções necessárias', () => {
+  assert.equal(says(['Frente', 'Esq', 'Dir'], 'faça um quadrado').kind, 'steps');
+  assert.equal(says(['Frente', 'Esq', 'Dir'], 'vá para todos os lados').kind, 'unknown');
+  assert.equal(says(['Abrir', 'Fechar'], 'faça um quadrado').kind, 'unknown');
+  assert.equal(says(['Frente', 'Avança', 'Dir'], 'faça um quadrado').kind, 'unknown'); // qual das duas é "frente"?
+  assert.deepEqual(says(['Quadrado', 'Frente', 'Dir'], 'quadrado').steps.map((s) => s.command), ['C0']);
+  assert.ok(!v.buildGrammar(custom(['Abrir']), 'pt').includes('faça um quadrado'));
 });

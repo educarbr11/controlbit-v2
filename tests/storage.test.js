@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { CommandStorage } = require('../src/services/storage.ts');
+const { BasicCommandStorage } = require('../src/services/basicCommandStorage.ts');
 
 test.beforeEach(() => { global.fakeStore = {}; });
 
@@ -34,4 +35,13 @@ test('perfil novo vira o perfil ativo', async () => {
 test('perfis padrão não podem ser apagados', async () => {
   await CommandStorage.deleteProfile('preset_car');
   assert.ok(await car());
+});
+
+test('tempo de giro salvo inválido volta ao padrão', async () => {
+  for (const bad of ['abc', '', '0', '-1', '99', 'NaN']) {
+    global.fakeStore = { '@dogo_maker_turn_seconds': bad };
+    assert.equal(await BasicCommandStorage.getTurnSeconds(), 1, bad);
+  }
+  await BasicCommandStorage.saveTurnSeconds(0.2);
+  assert.equal(await BasicCommandStorage.getTurnSeconds(), 0.2);
 });

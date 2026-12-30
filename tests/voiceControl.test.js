@@ -73,7 +73,7 @@ function mount() {
   const render = () => {
     do {
       hook = Object.assign(h, { i: 0, dirty: false });
-      h.voice = useVoiceControl({ commands: commands(), onCommand: (c) => h.sent.push(c), onStop: () => h.sent.push('S') });
+      h.voice = useVoiceControl({ commands: commands(), connected: app.connected, turnSeconds: 1, onCommand: (c) => h.sent.push(c), onStop: () => h.sent.push('S') });
       h.effects.splice(0).forEach((run) => run());
     } while (h.dirty);
   };
@@ -104,7 +104,7 @@ test.beforeEach(async () => {
   test.mock.timers.enable({ apis: ['setTimeout'] });
   test.mock.method(console, 'warn', () => {});
   app.listeners.clear();
-  Object.assign(app, { language: 'pt', installed: true, t: (key) => key });
+  Object.assign(app, { language: 'pt', installed: true, connected: true, t: (key) => key });
   Object.assign(native, {
     log: [], granted: true, start: () => Promise.resolve(),
     listeners: { partial: new Set(), result: new Set(), final: new Set(), error: new Set() },
@@ -281,4 +281,86 @@ test('permissão negada explica o motivo, também quando o iOS avisa por evento'
   await h.press();
   await h.emit('error', 'Microphone permission denied');
   assert.equal(h.voice.message, 'voice_error_permission');
+});
+
+test('sequência: um passo após o outro, com parada entre eles e no fim', async () => {
+  await h.say('frente por cinco segundos depois esquerda');
+  assert.deepEqual(h.sent, ['F']);
+  await h.tick(5000);
+  assert.deepEqual(h.sent, ['F', 'S']);
+  await h.tick(300);
+  assert.deepEqual(h.sent, ['F', 'S', 'L']);
+  assert.equal(h.voice.message, '2/2 · esquerda');
+  await h.tick(2000);
+  await h.tick(60000);
+  assert.deepEqual(h.sent, ['F', 'S', 'L', 'S']);
+});
+
+test('nada continua a sequência depois de parar, tocar, sair ou minimizar', async () => {
+  const ways = {
+    pare: async () => { await h.press(); await h.emit('partial', 'pare'); await h.release(); await h.tick(100); await h.emit('final', 'pare'); },
+    toque: async () => h.voice.cancel(),
+    sair: async () => { await h.blur(); await h.focus(); },
+    minimizar: async () => h.background(),
+  };
+  for (const at of [500, 2100]) { // durante o passo e na parada entre passos
+    for (const [name, act] of Object.entries(ways)) {
+      await h.say('faça um quadrado');
+      await h.tick(at);
+      await act();
+      const sent = h.sent.length;
+      await h.tick(60000);
+      assert.equal(h.sent.length, sent, `${name} em ${at}`);
+      if (name !== 'toque') assert.equal(h.sent.at(-1), 'S', `${name} em ${at}`);
+    }
+  }
+});
+
+test('um comando novo substitui a sequência', async () => {
+  await h.say('faça um quadrado');
+  await h.say('para trás');
+  await h.tick(60000);
+  assert.deepEqual(h.sent, ['F', 'B', 'S']);
+});
+
+test('perder o Bluetooth descarta os passos que faltam e ainda para', async () => {
+  await h.say('faça um quadrado');
+  app.connected = false;
+  h.voice.reload(); // força uma renderização
+  await h.settle();
+  app.connected = true;
+  await h.tick(60000);
+  assert.deepEqual(h.sent, ['F', 'S']);
+});
+
+test('buzina numa sequência não muda as paradas', async () => {
+  await h.say('buzina depois frente depois buzina');
+  for (let i = 0; i < 10; i++) await h.tick(1000);
+  assert.deepEqual(h.sent, ['H', 'F', 'S', 'H']);
+});
+
+test('sequência que começa com buzina para o movimento em curso antes', async () => {
+  await h.say('frente por dez segundos');
+  await h.say('buzina depois buzina');
+  await h.tick(60000);
+  await h.tick(60000);
+  assert.deepEqual(h.sent, ['F', 'S', 'H', 'H']);
+});
+
+test('conectar no meio de uma sequência não move o robô de surpresa', async () => {
+  for (const at of [500, 2100]) { // durante o passo e na parada entre passos
+    h.sent.length = 0;
+    app.connected = false;
+    h.voice.reload(); // força uma renderização
+    await h.settle();
+    await h.settle(); // o modelo recarrega junto
+    await h.say('faça um quadrado');
+    await h.tick(at);
+    app.connected = true;
+    h.voice.reload();
+    await h.settle();
+    for (let i = 0; i < 20; i++) await h.tick(1000);
+    assert.ok(!h.sent.includes('R'), `em ${at}`);
+    assert.equal(h.sent.at(-1), 'S', `em ${at}`);
+  }
 });
