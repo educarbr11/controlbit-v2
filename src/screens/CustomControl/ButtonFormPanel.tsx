@@ -92,7 +92,7 @@ function ButtonFormPanel({ button, onChange, onDelete, onClose }: Props) {
   );
 
   return (
-    <View>
+    <View style={{ flexShrink: 1 }}>
       {/* Drag handle */}
       <View style={styles.handleWrap}>
         <View style={styles.handle} />

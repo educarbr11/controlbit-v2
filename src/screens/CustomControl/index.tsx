@@ -8,7 +8,6 @@ import {
   StatusBar,
   LayoutChangeEvent,
   Modal,
-  KeyboardAvoidingView,
   Platform,
   Animated,
   StyleSheet,
@@ -31,6 +30,7 @@ import { Colors, FontFamily } from '../../constants/theme';
 import { RootStackParamList } from '../../types/root-param-list';
 import { RootStackNavigationProp } from '../../types/navigation.types';
 import { useScreenOrientation } from '../../hooks/useScreenOrientation';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useLanguage } from '../../context/LanguageContext';
 import MobileRotateIcon from '../../components/icons/MobileRotateIcon';
 
@@ -41,6 +41,8 @@ export default function CustomControl() {
 
   // ── Orientação ──────────────────────────────────────────────────────────────
   const { orientation, toggle, isLandscape, set } = useScreenOrientation('portrait');
+
+  const kbHeight = useKeyboardHeight();
 
   // ── Ocultar bottom tabs no landscape ────────────────────────────────────────
   useEffect(() => {
@@ -384,10 +386,7 @@ export default function CustomControl() {
         onRequestClose={() => setShowButtonForm(false)}
         statusBarTranslucent
       >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <View style={[styles.modalOverlay, { paddingBottom: kbHeight }]}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
@@ -403,7 +402,7 @@ export default function CustomControl() {
               />
             </View>
           )}
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* ── Modal: Perfis ─────────────────────────────────────────── */}
@@ -705,6 +704,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
   modalSheet: {
+    flexShrink: 1, // com o teclado aberto, o formulário encolhe e rola
     backgroundColor: Colors.bg,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
