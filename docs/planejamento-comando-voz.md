@@ -3,8 +3,7 @@
 > **Situação (30/12/2026):** Fases 0 a 6 feitas na branch `feat/comando-voz`. As fases 3 a 5 foram confirmadas com robô num Galaxy A16. **Antes de publicar:**
 > - testar com crianças, outras pessoas e motor ligado;
 > - compilar e testar no iPhone, onde o patch do Vosk nunca rodou;
-> - medir o acerto da fala em espanhol e inglês;
-> - alinhar a versão do `app.json` (1.0.1, código 2) com a de `android/` (1.2.3, código 13) e só então regenerar `android/`, que hoje está sem a regra de backup e as regras do R8 para o Vosk.
+> - medir o acerto da fala em espanhol e inglês.
 >
 > O arquivo guarda o plano como foi aprovado, com os resultados anotados. Onde o código difere (por exemplo, `useTimedStop` virou parte de `useVoiceControl`), vale o código. Uso e manutenção: [guia completo](guia-completo.md#comando-por-voz-1).
 

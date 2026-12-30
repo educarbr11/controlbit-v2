@@ -2,7 +2,7 @@
   "expo": {
     "name": "controlbit",
     "slug": "controlbit",
-    "version": "1.0.1",
+    "version": "1.2.3",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -30,7 +30,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.dejesusdev.controlbit",
-      "versionCode": 2,
+      "versionCode": 13,
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
