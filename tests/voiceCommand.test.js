@@ -86,16 +86,17 @@ test('Customizável: repetidos, vazios, reservados e números altos ficam sem vo
   assert.deepEqual(custom(['Frente', 'Avança']).map((c) => c.phrases), [['frente'], ['avança']]);
 });
 
-test('lista do Vosk: com acento, sem repetição e sem caractere que quebre o JSON', () => {
+test('lista do Vosk: com acento e sem caractere que quebre o JSON', () => {
   for (const lang of ['pt', 'es', 'en']) {
     const list = v.buildGrammar([...v.basicVoiceCommands(BASIC, lang), ...custom(['Diz "oi"\\', 'Luz 1'], lang)], lang);
-    assert.equal(new Set(list).size, list.length);
     assert.ok(list.includes('[unk]'));
     for (const p of list) assert.match(p, /^(\[unk\]|\p{L}+( \p{L}+)*)$/u);
   }
   const pt = v.buildGrammar(v.basicVoiceCommands(BASIC, 'pt'), 'pt');
-  for (const p of ['vá para trás', 'doze segundos', 'vinte e cinco segundos', 'um minuto']) assert.ok(pt.includes(p), p);
-  assert.ok(!pt.includes('doze'), 'número solto confunde o Vosk');
+  for (const p of ['vá para trás', 'frente por doze segundos', 'esquerda por vinte e cinco segundos', 'um minuto']) assert.ok(pt.includes(p), p);
+  for (const p of ['doze', 'doze segundos', 'buzina por doze segundos']) assert.ok(!pt.includes(p), p);
+  assert.ok(pt.filter((p) => p === 'pare').length > 1, 'comandos simples têm mais peso');
+  assert.ok(v.buildGrammar(custom(['Luz 1']), 'pt').includes('luz um por dez segundos'));
   assert.ok(v.buildGrammar([], 'es').includes('un minuto'));
 });
 

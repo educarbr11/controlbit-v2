@@ -1,5 +1,5 @@
 // BasicControl/index.tsx
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -32,6 +32,10 @@ import BasicCommandSettingsModal from '../../components/BasicCommandSettingsModa
 import AccelerometerFullscreenModal from '../../components/AccelerometerFullscreenModal';
 import { useScreenOrientation } from '../../hooks/useScreenOrientation';
 import { useAccelerometer } from '../../hooks/useAccelerometer';
+import { useVoiceControl } from '../../hooks/useVoiceControl';
+import VoiceButton from '../../components/VoiceButton';
+import VoiceMessage from '../../components/VoiceMessage';
+import { basicVoiceCommands } from '../../utils/voiceCommand';
 import MicrobitTiltVisual, { TiltDirection } from '../../components/MicrobitTiltVisual';
 import { getTiltDirection } from '../../utils/tilt';
 import MobileRotateIcon from '../../components/icons/MobileRotateIcon';
@@ -41,7 +45,7 @@ export default function BasicControl() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { isConnected, sendCommand } = useBluetooth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [commandLog, setCommandLog] = useState<string[]>([]);
   const [activeCmd, setActiveCmd] = useState('');
   const [commands, setCommands] = useState<BasicCommands>(DEFAULT_BASIC_COMMANDS);
@@ -102,7 +106,7 @@ export default function BasicControl() {
     setCommands(newCmds);
   };
 
-  const handleCommand = useCallback(
+  const transmit = useCallback(
     (cmd: string) => {
       setActiveCmd(cmd);
       sendCommand(cmd);
@@ -114,7 +118,7 @@ export default function BasicControl() {
     [sendCommand],
   );
 
-  const handleStop = () => {
+  const transmitStop = () => {
     setActiveCmd(commands.stop);
     sendCommand(commands.stop);
     setCommandLog(prev => [
@@ -122,6 +126,30 @@ export default function BasicControl() {
       ...prev.slice(0, 49),
     ]);
     setTimeout(() => setActiveCmd(''), 200);
+  };
+
+  // ── Comando por voz ───────────────────────────────────────────────────────
+  const voiceCommands = useMemo(() => basicVoiceCommands(commands, language), [commands, language]);
+  const voice = useVoiceControl({
+    commands: voiceCommands,
+    onCommand: transmit,
+    onStop: transmitStop,
+    onListen: () => stopTilt(),
+  });
+  const { cancel: cancelVoice } = voice;
+
+  // D-pad, PARAR e inclinação assumem o controle do tempo iniciado pela voz
+  const handleCommand = useCallback(
+    (cmd: string) => {
+      transmit(cmd);
+      // A buzina não para o robô: sem o tempo da voz, ele seguiria andando
+      if (cmd !== commands.horn) cancelVoice();
+    },
+    [cancelVoice, transmit, commands.horn],
+  );
+  const handleStop = () => {
+    transmitStop();
+    cancelVoice();
   };
 
   // ── Controle por inclinação (acelerômetro) ────────────────────────────────
@@ -401,7 +429,7 @@ export default function BasicControl() {
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 80 }}
+          contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 110 }}
           showsVerticalScrollIndicator={false}
         >
           {/* Seção DIREÇÃO */}
@@ -543,6 +571,7 @@ export default function BasicControl() {
               <Smartphone size={20} color="#1A1A1A" strokeWidth={2.5} />
             </TouchableOpacity>
           )}
+          <VoiceButton voice={voice} />
         </View>
       )}
 
@@ -564,6 +593,16 @@ export default function BasicControl() {
           </TouchableOpacity>
         </View>
       )}
+
+      {!isLandscape && (
+        <View style={{ position: 'absolute', bottom: 24, left: 24, zIndex: 100 }}>
+          <VoiceButton voice={voice} size={64} />
+        </View>
+      )}
+      <VoiceMessage
+        message={voice.message}
+        style={isLandscape ? { top: 16, right: 16, maxWidth: '45%' } : { bottom: 24, left: 104, right: 92 }}
+      />
 
       {/* TX mini badge no landscape */}
       {isLandscape && activeCmd !== '' && (

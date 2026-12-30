@@ -40,6 +40,8 @@ interface Words {
   numbers: Record<string, number>;
   /** Liga dezena e unidade: "vinte e cinco". */
   and: string;
+  /** Liga o comando ao tempo: "frente por dez segundos". */
+  per: string;
   /** Plural e singular. */
   second: string[];
   /** Singular e plural. */
@@ -80,6 +82,7 @@ const WORDS: Record<Language, Words> = {
       catorze: 14,
     },
     and: 'e',
+    per: 'por',
     second: w('segundos segundo'),
     minute: w('minuto minutos'),
     expand: { esq: 'esquerda', dir: 'direita', '←': 'esquerda', '→': 'direita', '↑': 'cima', '↓': 'baixo' },
@@ -110,6 +113,7 @@ const WORDS: Record<Language, Words> = {
       veintiséis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29,
     },
     and: 'y',
+    per: 'por',
     second: w('segundos segundo'),
     minute: w('minuto minutos'),
     expand: { izq: 'izquierda', der: 'derecha', '←': 'izquierda', '→': 'derecha', '↑': 'arriba', '↓': 'abajo' },
@@ -132,6 +136,7 @@ const WORDS: Record<Language, Words> = {
       'twenty thirty forty fifty sixty',
     ),
     and: '',
+    per: 'for',
     second: w('seconds second'),
     minute: w('minute minutes'),
     expand: { '←': 'left', '→': 'right', '↑': 'up', '↓': 'down' },
@@ -153,15 +158,19 @@ function numberToWords(n: number, words: Words): string {
   return [numberToWords(n - (n % 10), words), words.and, numberToWords(n % 10, words)].filter(Boolean).join(' ');
 }
 
-/** Tempos inteiros: com os números soltos na lista, o Vosk trocava "doze" por "dois" e "frente" por "três". */
-function durationPhrases(words: Words): string[] {
-  const { numbers: all, second, minute } = words;
-  const names = [...Array(MAX_SECONDS).keys()].map((i) => numberToWords(i + 1, words)).concat(Object.keys(all));
-  return [
-    ...names.map((n) => `${n} ${second[0]}`),
-    ...Object.keys(all).filter((n) => all[n] === 1).flatMap((n) => [`${n} ${second[1]}`, `${n} ${minute[0]}`]),
-    `${numberToWords(2, words)} ${minute[1]}`,
-  ];
+/** Quantas vezes cada comando simples entra na lista: sem o peso, os tempos dominam e ele se perde. */
+const COMMAND_WEIGHT = 15;
+
+/**
+ * Comando e tempo numa frase só, de 1 a 60 s. Em pedaços, o Vosk engolia o número
+ * ("frente por segundos") ou o trocava ("doze" por "dois").
+ */
+function timedPhrases(commands: VoiceCommand[], words: Words): string[] {
+  const { numbers: all, per, second } = words;
+  const names = [...new Set([...Array(MAX_SECONDS).keys()].map((i) => numberToWords(i + 1, words)).concat(Object.keys(all)))];
+  return commands
+    .filter((c) => c.hold)
+    .flatMap((c) => names.map((n) => `${c.phrases[0]} ${per} ${n} ${second[0]}`));
 }
 
 /** Nome do botão → frase falável. Só letras: o wrapper Android monta o JSON da lista sem escapar. */
@@ -204,22 +213,26 @@ export function buttonVoiceCommands(buttons: ControlButton[], language: Language
     .filter((c) => c.phrases.length > 0);
 }
 
-/** Lista fechada enviada ao Vosk. */
+/** Lista fechada enviada ao Vosk. As repetições são de propósito: aumentam a chance da frase. */
 export function buildGrammar(commands: VoiceCommand[], language: Language): string[] {
   const words = WORDS[language];
   const phrases = commands.flatMap((c) => c.phrases);
   const known = new Set(phrases.flatMap(tokens));
+  const simple = [
+    ...phrases,
+    ...words.stop,
+    ...words.weakStop,
+    ...words.examples.filter((e) => tokens(e).some((x) => known.has(x))),
+  ];
+  const ones = Object.keys(words.numbers).filter((n) => words.numbers[n] === 1);
   return [
-    ...new Set([
-      ...phrases,
-      ...words.stop,
-      ...words.weakStop,
-      ...words.examples.filter((e) => tokens(e).some((x) => known.has(x))),
-      ...durationPhrases(words),
-      ...words.fillers,
-      ...words.decoys,
-      '[unk]',
-    ]),
+    ...Array(COMMAND_WEIGHT).fill(simple).flat(),
+    ...timedPhrases(commands, words),
+    ...ones.flatMap((n) => [`${n} ${words.second[1]}`, `${n} ${words.minute[0]}`]),
+    `${numberToWords(2, words)} ${words.minute[1]}`,
+    ...words.fillers,
+    ...words.decoys,
+    '[unk]',
   ];
 }
 

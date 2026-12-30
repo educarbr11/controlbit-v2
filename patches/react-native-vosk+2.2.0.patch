@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt b/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt
-index c2c4d64..1f08e52 100644
+index c2c4d64..bdb7ba7 100644
 --- a/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt
 +++ b/node_modules/react-native-vosk/android/src/main/java/com/vosk/VoskModule.kt
 @@ -1,5 +1,11 @@
@@ -22,7 +22,7 @@ index c2c4d64..1f08e52 100644
  import org.vosk.android.StorageService
  import com.vosk.NativeVoskSpec
  
-@@ -21,11 +26,12 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -21,11 +26,14 @@ class VoskModule(reactContext: ReactApplicationContext) :
          NativeVoskSpec(reactContext), RecognitionListener {
  
    private var model: Model? = null
@@ -32,11 +32,13 @@ index c2c4d64..1f08e52 100644
    private var recognizer: Recognizer? = null
    private var sampleRate = 16000.0f
    private var isStopping = false
++  private var loadId = 0
++  private val loading = Any()
 +  private val main = Handler(Looper.getMainLooper())
  
    override fun getName(): String {
      return NAME
-@@ -45,10 +51,8 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -45,10 +53,8 @@ class VoskModule(reactContext: ReactApplicationContext) :
      // Get text data from string object
      val text = parseHypothesis(hypothesis)
  
@@ -49,7 +51,7 @@ index c2c4d64..1f08e52 100644
    }
  
    override fun onPartialResult(hypothesis: String) {
-@@ -62,11 +66,12 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -62,11 +68,12 @@ class VoskModule(reactContext: ReactApplicationContext) :
    }
  
    override fun onError(e: Exception) {
@@ -63,15 +65,69 @@ index c2c4d64..1f08e52 100644
      emitOnTimeout()
    }
  
-@@ -130,6 +135,7 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -107,10 +114,22 @@ class VoskModule(reactContext: ReactApplicationContext) :
+   }
+ 
+   override fun loadModel(path: String, promise: Promise) {
+-    cleanModel()
++    val id =
++            synchronized(this) {
++              cleanModel()
++              ++loadId
++            }
++    // Fora da fila dos módulos nativos: carregar leva segundos e seguraria os comandos Bluetooth
++    Thread { loadInBackground(path, id, promise) }.start()
++  }
++
++  private fun loadInBackground(path: String, id: Int, promise: Promise) {
+     try {
+-      this.model = Model(path)
+-      promise.resolve("Model successfully loaded")
++      // Um por vez: trocar de aba depressa empilharia modelos de ~270 MB na memória
++      synchronized(loading) {
++        val wanted = synchronized(this) { id == loadId }
++        useModel(if (wanted) Model(path) else null, id, promise)
++      }
+     } catch (e: IOException) {
+       println("Model directory does not exist at path: " + path)
+ 
+@@ -119,17 +138,27 @@ class VoskModule(reactContext: ReactApplicationContext) :
+               context,
+               path,
+               "models",
+-              { model: Model? ->
+-                this.model = model
+-                promise.resolve("Model successfully loaded")
+-              }
+-      ) { e: IOException ->
+-        this.model = null
+-        promise.reject(e)
+-      }
++              { model: Model? -> useModel(model, id, promise) }
++      ) { e: IOException -> promise.reject(e) }
      }
    }
  
++  /** Só o último loadModel vale; um unload ou outro loadModel no meio descarta este. */
++  private fun useModel(loaded: Model?, id: Int, promise: Promise) {
++    val current =
++            synchronized(this) {
++              if (id == loadId) model = loaded
++              id == loadId
++            }
++    if (current) {
++      promise.resolve("Model successfully loaded")
++    } else {
++      loaded?.close()
++      promise.reject(IOException("Model unloaded while loading"))
++    }
++  }
++
 +  @Synchronized
    override fun start(options: ReadableMap?, promise: Promise) {
      if (model == null) {
        promise.reject(IOException("Model is not loaded yet"))
-@@ -146,7 +152,7 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -146,7 +175,7 @@ class VoskModule(reactContext: ReactApplicationContext) :
                } else {
                  Recognizer(model, sampleRate)
                }
@@ -80,7 +136,7 @@ index c2c4d64..1f08e52 100644
        val started =
                if (options != null && options.hasKey("timeout") && !options.isNull("timeout")) {
                  speechService?.startListening(this, options.getInt("timeout")) ?: false
-@@ -159,12 +165,18 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -159,12 +188,18 @@ class VoskModule(reactContext: ReactApplicationContext) :
          cleanRecognizer()
          promise.reject(IOException("Recognizer couldn't be started"))
        }
@@ -100,7 +156,12 @@ index c2c4d64..1f08e52 100644
    private fun cleanRecognizer() {
      synchronized(this) {
        if (isStopping) {
-@@ -211,6 +223,13 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -207,10 +242,18 @@ class VoskModule(reactContext: ReactApplicationContext) :
+   }
+ 
+   override fun unload() {
++    synchronized(this) { ++loadId }
+     cleanRecognizer()
      cleanModel()
    }
  
@@ -114,7 +175,7 @@ index c2c4d64..1f08e52 100644
    override fun addListener(type: String?) {
      // Keep: Required for RN built in Event Emitter Calls.
    }
-@@ -223,3 +242,106 @@ class VoskModule(reactContext: ReactApplicationContext) :
+@@ -223,3 +266,106 @@ class VoskModule(reactContext: ReactApplicationContext) :
      const val NAME = "Vosk"
    }
  }
@@ -221,3 +282,108 @@ index c2c4d64..1f08e52 100644
 +
 +  fun shutdown() = recorder.release()
 +}
+diff --git a/node_modules/react-native-vosk/ios/Vosk.mm b/node_modules/react-native-vosk/ios/Vosk.mm
+index 7cd2653..66f8154 100644
+--- a/node_modules/react-native-vosk/ios/Vosk.mm
++++ b/node_modules/react-native-vosk/ios/Vosk.mm
+@@ -25,11 +25,19 @@ static void *kVoskProcessingQueueKey = &kVoskProcessingQueueKey;
+   BOOL _pendingTap; // indicates we are retrying tap installation
+   int _tapRetryCount; // retry counter
+   BOOL _managesAudioSession; // whether this module owns AVAudioSession
++  float _envelope; // pico recente do microfone, para o ganho automático
++  dispatch_queue_t _methodQueue;
+ }
+ RCT_EXPORT_MODULE()
+ 
++// Fila própria: na compartilhada, carregar o modelo (segundos) seguraria os comandos Bluetooth
++- (dispatch_queue_t)methodQueue {
++  return _methodQueue;
++}
++
+ - (instancetype)init {
+   if ((self = [super init])) {
++    _methodQueue = dispatch_queue_create("voskModuleQueue", DISPATCH_QUEUE_SERIAL);
+     _processingQueue =
+         dispatch_queue_create("recognizerQueue", DISPATCH_QUEUE_SERIAL);
+     dispatch_queue_set_specific(_processingQueue, kVoskProcessingQueueKey,
+@@ -174,6 +182,10 @@ RCT_EXPORT_MODULE()
+       return;
+     }
+     dispatch_async(dispatch_get_main_queue(), ^{ // proceed on main
++      if (!self->_isStarting) { // stop() durante a permissão
++        reject(@"start", @"Stopped while starting", nil);
++        return;
++      }
+       NSError *actErr = nil;
+       if (self->_managesAudioSession && ![audioSession setActive:YES error:&actErr]) {
+         NSString *msg = [NSString stringWithFormat:@"Failed to activate audio session: %@", actErr.localizedDescription];
+@@ -187,11 +199,12 @@ RCT_EXPORT_MODULE()
+   const double sampleRate = (self->_formatInput.sampleRate > 0) ? self->_formatInput.sampleRate : 16000.0;
+   const AVAudioFrameCount bufferSize = (AVAudioFrameCount)(sampleRate / 10.0);
+   self->_isRunning = YES;
++  self->_envelope = 0.1f;
+ 
+       __weak __typeof(self) weakSelf = self;
+       dispatch_async(self->_processingQueue, ^{ // recognizer init off main
+         __strong __typeof(self) self = weakSelf;
+-        if (!self || !self->_isRunning) return;
++        if (!self || !self->_isRunning) { reject(@"start", @"Stopped while starting", nil); return; }
+         CFAbsoluteTime tRec0 = CFAbsoluteTimeGetCurrent();
+         if (grammar != nil && grammar.count > 0) {
+           NSError *jsonErr = nil;
+@@ -211,13 +224,13 @@ RCT_EXPORT_MODULE()
+           dispatch_async(dispatch_get_main_queue(), ^{
+             [self emitOnError:@"Recognizer initialization failed (null)"];
+             reject(@"start", @"Recognizer initialization failed", nil);
+-            self->_isStarting = NO;
++            [self stopInternalWithoutEvents:YES];
+           });
+           return; // promise already resolved later below or not? -> we won't resolve now
+         }
+ 
+         dispatch_async(dispatch_get_main_queue(), ^{ // start engine first
+-          if (!self->_isRunning) { self->_isStarting = NO; return; }
++          if (!self->_isRunning) { self->_isStarting = NO; reject(@"start", @"Stopped while starting", nil); return; }
+           [self->_audioEngine prepare];
+           NSError *startErr = nil;
+           if (![self->_audioEngine startAndReturnError:&startErr]) {
+@@ -280,16 +293,20 @@ RCT_EXPORT_MODULE()
+       dispatch_async(self->_processingQueue, ^{
+         if (!self->_isRunning) return; VoskRecognizer *recognizer = self->_recognizer; if (!recognizer) return;
+         AVAudioFrameCount frames = buffer.frameLength; if (frames == 0) return;
+-        int accepted = 0;
++        std::vector<float> samples(frames);
+         if (buffer.int16ChannelData && buffer.int16ChannelData[0]) {
+-          int dataLen = (int)(frames * sizeof(int16_t));
+-          accepted = vosk_recognizer_accept_waveform(recognizer, (const char *)buffer.int16ChannelData[0], (int32_t)dataLen);
++          for (AVAudioFrameCount i = 0; i < frames; ++i) samples[i] = buffer.int16ChannelData[0][i] / 32767.f;
+         } else if (buffer.floatChannelData && buffer.floatChannelData[0]) {
+-          float *const *floatChannels = buffer.floatChannelData; std::vector<int16_t> pcm16; pcm16.resize(frames); float *ch0 = floatChannels[0];
+-          for (AVAudioFrameCount i = 0; i < frames; ++i) { float s = ch0[i]; if (s > 1.f) s = 1.f; else if (s < -1.f) s = -1.f; pcm16[i] = (int16_t)lrintf(s * 32767.f); }
+-          int dataLen = (int)(frames * sizeof(int16_t));
+-          accepted = vosk_recognizer_accept_waveform(recognizer, (const char *)pcm16.data(), (int32_t)dataLen);
++          for (AVAudioFrameCount i = 0; i < frames; ++i) samples[i] = buffer.floatChannelData[0][i];
+         } else { return; }
++        // Mesmo ganho automático do Android (VoskModule.kt): fala baixa era tratada como silêncio
++        float peak = 0.f;
++        for (float s : samples) peak = fmaxf(peak, fabsf(s));
++        self->_envelope = fmaxf(fmaxf(peak, 0.03f), self->_envelope * 0.97f);
++        const float gain = fminf(12.f, 0.5f / self->_envelope);
++        std::vector<int16_t> pcm16(frames);
++        for (AVAudioFrameCount i = 0; i < frames; ++i) pcm16[i] = (int16_t)lrintf(fmaxf(-1.f, fminf(1.f, samples[i] * gain)) * 32767.f);
++        int accepted = vosk_recognizer_accept_waveform(recognizer, (const char *)pcm16.data(), (int32_t)(frames * sizeof(int16_t)));
+         const char *cstr = NULL; BOOL isFinal = NO; if (accepted) { cstr = vosk_recognizer_result(recognizer); isFinal = YES; } else { cstr = vosk_recognizer_partial_result(recognizer); }
+         NSString *json = cstr ? [NSString stringWithUTF8String:cstr] : nil;
+         dispatch_async(dispatch_get_main_queue(), ^{ if (!json) return; NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding]; NSDictionary *parsed = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil; if (![parsed isKindOfClass:[NSDictionary class]]) { if (isFinal) { [self emitOnResult:json]; } else { [self emitOnPartialResult:json]; } return; } NSString *text = parsed[@"text"]; NSString *partial = parsed[@"partial"]; if (isFinal) { if (text.length > 0) { [self emitOnResult:text]; } self->_lastPartial = nil; } else { if (partial.length > 0 && (!self->_lastPartial || ![self->_lastPartial isEqualToString:partial])) { [self emitOnPartialResult:partial]; } self->_lastPartial = partial ?: self->_lastPartial; } });
+@@ -303,8 +320,10 @@ RCT_EXPORT_MODULE()
+ }
+ 
+ - (void)stop {
+-  if (!_isRunning)
++  if (!_isRunning) {
++    _isStarting = NO; // cancela um start() que ainda espera a permissão
+     return; // idempotent
++  }
+   [self stopInternalWithoutEvents:NO];
+ }
+ 
