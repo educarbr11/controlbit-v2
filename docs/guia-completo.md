@@ -33,6 +33,7 @@ O ControlBit v2 foi desenvolvido com **React Native + Expo** e permite comunica�
 - [Controle básico](#controle-básico)
 - [Controle customizável](#controle-customizável)
 - [Controle RGB](#controle-rgb-1)
+- [Comando por voz](#comando-por-voz-1)
 - [Persistência local](#persistência-local)
 - [Internacionalização](#internacionalização)
 - [Orientação de tela](#orientação-de-tela)
@@ -131,6 +132,12 @@ Tela dedicada, aberta pelo card **CONTROLE RGB** da Home, para controlar um LED/
 
 Detalhes em [Controle RGB](#controle-rgb-1).
 
+### Comando por voz
+
+No Controle Básico e no modo Jogar do Customizável, segure o microfone e fale. Funciona sem internet, depois de baixar o idioma pelo card **COMANDO POR VOZ** da Home.
+
+Detalhes em [Comando por voz](#comando-por-voz-1).
+
 ### Bluetooth
 
 O projeto suporta dois tipos de comunicação:
@@ -168,6 +175,8 @@ Principalmente para:
 | Tailwind CSS | Tokens/utilitários de estilo |
 | react-native-ble-plx | Bluetooth Low Energy |
 | react-native-bluetooth-classic | Bluetooth Classic |
+| react-native-vosk | Reconhecimento de voz offline |
+| react-native-zip-archive e expo-file-system | Download dos idiomas de voz |
 | AsyncStorage | Persistência local |
 | react-native-reanimated | Animações |
 | react-native-svg | SVG |
@@ -255,6 +264,8 @@ Responsável pela persistência de:
 - perfil ativo;
 - orientação e botões customizados.
 
+Também baixa e apaga os idiomas do comando por voz (`voiceModels.ts`).
+
 ---
 
 ## Estrutura do projeto
@@ -287,7 +298,10 @@ controlbit-v2/
 │   │   ├── NeoCard.tsx
 │   │   ├── ProfilePickerModal.tsx
 │   │   ├── ScreenTransition.tsx
-│   │   └── ServoSlider.tsx
+│   │   ├── ServoSlider.tsx
+│   │   ├── VoiceButton.tsx
+│   │   ├── VoiceMessage.tsx
+│   │   └── VoiceModelsModal.tsx
 │   │
 │   ├── constants/
 │   │   └── theme.ts
@@ -297,9 +311,11 @@ controlbit-v2/
 │   │   └── LanguageContext.tsx
 │   │
 │   ├── hooks/
+│   │   ├── useKeyboardHeight.ts
 │   │   ├── useRgbEffect.ts
 │   │   ├── useRgbSender.ts
-│   │   └── useScreenOrientation.ts
+│   │   ├── useScreenOrientation.ts
+│   │   └── useVoiceControl.ts
 │   │
 │   ├── i18n/
 │   │   └── translations.ts
@@ -318,7 +334,8 @@ controlbit-v2/
 │   ├── services/
 │   │   ├── basicCommandStorage.ts
 │   │   ├── rgbColorStorage.ts
-│   │   └── storage.ts
+│   │   ├── storage.ts
+│   │   └── voiceModels.ts
 │   │
 │   ├── types/
 │   │   ├── control.types.ts
@@ -328,7 +345,8 @@ controlbit-v2/
 │   └── utils/
 │       ├── color.ts
 │       ├── iconMap.tsx
-│       └── throttle.ts
+│       ├── throttle.ts
+│       └── voiceCommand.ts
 │
 ├── App.tsx
 ├── app.json
@@ -3799,7 +3817,10 @@ android.permission.BLUETOOTH_CONNECT
 android.permission.BLUETOOTH_SCAN
 android.permission.ACCESS_FINE_LOCATION
 android.permission.ACCESS_COARSE_LOCATION
+android.permission.RECORD_AUDIO
 ```
+
+O microfone só é pedido no primeiro toque no botão de voz, depois de baixar o idioma.
 
 Em Android 12 ou superior, o código solicita permissões granulares de Bluetooth.
 
@@ -4127,6 +4148,48 @@ Pontos de atenção:
 
 ---
 
+# Comando por voz
+
+O reconhecimento é feito no aparelho pelo [Vosk](https://alphacephei.com/vosk/). O áudio não é gravado nem enviado. Decisões e medições: [planejamento-comando-voz.md](planejamento-comando-voz.md).
+
+## O que dizer
+
+| Fala | Resultado |
+|---|---|
+| "vá para frente" | anda 2 segundos e para |
+| "frente por dez segundos" | anda pelo tempo dito, de 1 a 60 segundos |
+| "frente por três segundos, depois esquerda" | um passo após o outro (até 10 passos e 60 segundos) |
+| "faça um quadrado", "faça um triângulo", "faça um círculo", "vá para todos os lados", "dance" | figura pronta |
+| "pare" | para ainda durante a fala |
+
+- No Customizável, o **nome do botão** é o comando. Nomes repetidos ficam sem voz.
+- No Customizável, cada figura exige seus botões: quadrado, triângulo e círculo pedem frente e direita; dança pede esquerda e direita; "todos os lados" pede frente, ré, esquerda e direita.
+- Se sobrar uma palavra que não é comando, nada se move.
+- Tocar num botão de movimento, sair da tela, minimizar ou mudar a conexão Bluetooth encerra a sequência.
+- Sem sensor, as figuras são aproximadas. O **Tempo para girar 90°** fica na engrenagem do Controle Básico e vale para as duas telas.
+
+## Onde fica
+
+| Arquivo | Papel |
+|---|---|
+| `src/utils/voiceCommand.ts` | palavras de cada idioma, lista enviada ao Vosk e interpretação da fala |
+| `src/hooks/useVoiceControl.ts` | escuta, tempo, sequência e paradas de segurança |
+| `src/services/voiceModels.ts` | download, conferência e remoção dos idiomas |
+| `patches/react-native-vosk+2.2.0.patch` | ganho automático do microfone e modelo carregado fora da fila do Bluetooth |
+| `plugins/withVoiceBackupRules.js` | tira os idiomas do backup do Android |
+
+## Idiomas
+
+Os modelos ficam na Release [`voz-modelos-1`](https://github.com/educarbr11/controlbit-v2/releases/tag/voz-modelos-1). O app confere o MD5 de cada um. No iOS eles ficam no cache, e o sistema pode apagá-los se faltar espaço; aí é preciso baixar de novo. Não apague essa Release: as versões publicadas do app baixam dela.
+
+> A tag de uma nova Release de modelos **não pode começar com "v"**: o workflow do iOS roda para qualquer tag `v*` e enviaria uma versão para a App Store. Use, por exemplo, `modelos-voz-2`.
+
+## Ao mudar as palavras
+
+A lista e os pesos em `voiceCommand.ts` foram ajustados com medição de fala. Confira se a palavra nova existe no vocabulário do modelo e se os comandos antigos continuam sendo reconhecidos.
+
+---
+
 # Persistência local
 
 O projeto utiliza:
@@ -4151,6 +4214,14 @@ Chave:
 
 ```text
 @dogo_maker_basic_commands
+```
+
+## Tempo para girar 90° (figuras por voz)
+
+Chave:
+
+```text
+@dogo_maker_turn_seconds
 ```
 
 ## Perfis customizados
@@ -4481,6 +4552,7 @@ Qualquer host de site estático com HTTPS serve, desde que sirva `dist/index.htm
 - **Bluetooth Classic (HC-05/HC-06) nunca funciona na web** — apenas micro:bit e módulos BLE (HM-10/HC-08). Veja a seção de [Troubleshooting da versão web](#versão-web-navegador-não-suportado-no-chromelinux) para detalhes.
 - No **Linux**, quem acessar pelo Chrome/Edge precisa habilitar `chrome://flags/#enable-experimental-web-platform-features` manualmente — isso é uma limitação do navegador, não do seu deploy.
 - O controle por inclinação (acelerômetro) fica oculto na web, já que desktops não têm esse sensor.
+- O comando por voz não existe na web: os arquivos `.web.ts(x)` evitam que o Vosk entre no bundle.
 
 ---
 
@@ -4891,6 +4963,8 @@ expo-font
 expo-splash-screen
 expo-screen-orientation
 react-native-ble-plx
+react-native-vosk
+./plugins/withVoiceBackupRules
 ```
 
 ---
@@ -4953,6 +5027,7 @@ Antes de atualizar Expo ou React Native, verifique principalmente a compatibilid
 ```text
 react-native-ble-plx
 react-native-bluetooth-classic
+react-native-vosk
 react-native-reanimated
 nativewind
 react-native-screens
