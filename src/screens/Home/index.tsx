@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { ScrollView, Text, View, Image } from "react-native";
+import { ScrollView, Text, View, Image, Platform } from "react-native";
 import { Colors, FontFamily } from "../../constants/theme";
 import { ScreenTransition } from "../../components/ScreenTransition";
-import { ChevronRight, Cpu, GamepadDirectional, Palette, PencilRuler } from "lucide-react-native";
+import { ChevronRight, Cpu, GamepadDirectional, Mic, Palette, PencilRuler } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NeoCard } from "../../components/NeoCard";
 import { RootStackNavigationProp } from "../../types/navigation.types";
@@ -10,6 +10,7 @@ import { useNavigation } from "@react-navigation/native";
 import { LanguageDropdown } from "../../components/LanguageDropdown";
 import { useLanguage } from "../../context/LanguageContext";
 import MicrobitGuideModal from "../../components/MicrobitGuideModal";
+import VoiceModelsModal from "../../components/VoiceModelsModal";
 
 interface SectionDividerProps {
     label: string;
@@ -110,6 +111,7 @@ export default function Home() {
     const navigation = useNavigation<RootStackNavigationProp>();
     const { t } = useLanguage();
     const [showMicrobitGuide, setShowMicrobitGuide] = useState(false);
+    const [showVoiceModels, setShowVoiceModels] = useState(false);
 
     const navigateToBasicControl = () => {
         navigation.navigate("basiccontrol");
@@ -176,6 +178,21 @@ export default function Home() {
                             }
                             onPress={navigateToRgbControl}
                         />
+
+                        {Platform.OS !== 'web' && (
+                            <NeoCard
+                                variant="white"
+                                title={t('home_voice_title')}
+                                description={t('home_voice_desc')}
+                                icon={
+                                    <Mic
+                                        size={32}
+                                        color={Colors.dark}
+                                    />
+                                }
+                                onPress={() => setShowVoiceModels(true)}
+                            />
+                        )}
                     </View>
 
                     {/* Ajuda */}
@@ -203,6 +220,10 @@ export default function Home() {
             <MicrobitGuideModal
                 visible={showMicrobitGuide}
                 onClose={() => setShowMicrobitGuide(false)}
+            />
+            <VoiceModelsModal
+                visible={showVoiceModels}
+                onClose={() => setShowVoiceModels(false)}
             />
         </ScreenTransition>
     );

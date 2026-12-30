@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import {
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { ControlButton, ControlProfile } from '../../types/control.types';
 import { CommandStorage } from '../../services/storage';
+import { BasicCommandStorage } from '../../services/basicCommandStorage';
 import { useBluetooth } from '../../context/BluetoothContext';
 import DraggableButton from '../../components/DraggableButton';
 import BluetoothStatusButton from '../../components/BluetoothButton';
@@ -26,6 +27,10 @@ import { RootStackParamList } from '../../types/root-param-list';
 import { RootStackNavigationProp } from '../../types/navigation.types';
 import { useScreenOrientation } from '../../hooks/useScreenOrientation';
 import { useLanguage } from '../../context/LanguageContext';
+import { useVoiceControl } from '../../hooks/useVoiceControl';
+import VoiceButton from '../../components/VoiceButton';
+import VoiceMessage from '../../components/VoiceMessage';
+import { DEFAULT_TURN_SECONDS, buttonVoiceCommands } from '../../utils/voiceCommand';
 import MobileRotateIcon from '../../components/icons/MobileRotateIcon';
 
 export default function CustomPlay() {
@@ -33,7 +38,7 @@ export default function CustomPlay() {
   const route = useRoute<RouteProp<RootStackParamList, 'customplay'>>();
   const insets = useSafeAreaInsets();
   const { sendCommand, isConnected } = useBluetooth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const initialOrientation = route.params?.initialOrientation || 'portrait';
   // Inicia com a orientação passada por param (da tela anterior) ou portrait
@@ -61,15 +66,38 @@ export default function CustomPlay() {
   useEffect(() => { loadProfile(); }, [loadProfile]);
 
   // ── Handlers ────────────────────────────────────────────────────────────────
-  const handlePress = useCallback((cmd: string) => {
+  const transmit = useCallback((cmd: string) => {
     setActiveCmd(cmd);
     sendCommand(cmd);
   }, [sendCommand]);
 
-  const handleRelease = useCallback(() => {
+  const transmitStop = useCallback(() => {
     setActiveCmd('');
     sendCommand('stop');
   }, [sendCommand]);
+
+  const voiceCommands = useMemo(() => buttonVoiceCommands(buttons, language), [buttons, language]);
+  const [turnSeconds, setTurnSeconds] = useState(DEFAULT_TURN_SECONDS);
+  useEffect(() => { BasicCommandStorage.getTurnSeconds().then(setTurnSeconds); }, []);
+  const voice = useVoiceControl({
+    commands: voiceCommands,
+    connected: isConnected,
+    turnSeconds,
+    onCommand: transmit,
+    onStop: transmitStop,
+  });
+  const { cancel: cancelVoice } = voice;
+
+  // Um toque manual assume o controle do tempo iniciado pela voz
+  const handlePress = useCallback((cmd: string) => {
+    transmit(cmd);
+    cancelVoice();
+  }, [transmit, cancelVoice]);
+
+  const handleRelease = useCallback(() => {
+    transmitStop();
+    cancelVoice();
+  }, [transmitStop, cancelVoice]);
 
   const handleStop = useCallback(() => {
     // Animação de press no botão stop
@@ -79,8 +107,9 @@ export default function CustomPlay() {
     ]).start();
     setActiveCmd('stop');
     sendCommand('stop');
+    cancelVoice();
     setTimeout(() => setActiveCmd(''), 300);
-  }, [sendCommand, stopAnim]);
+  }, [sendCommand, stopAnim, cancelVoice]);
 
   const handleGoBack = useCallback(() => {
     if (route.params?.onReturn) {
@@ -213,6 +242,17 @@ export default function CustomPlay() {
             </>
           )}
         </View>
+
+        {/* Embaixo: na coluna de cima, cobriria os botões do perfil padrão */}
+        {voiceCommands.length > 0 && (
+          <View style={{ position: 'absolute', bottom: insets.bottom + 16, left: insets.left + 16, zIndex: 100 }}>
+            <VoiceButton voice={voice} size={64} />
+          </View>
+        )}
+        <VoiceMessage
+          message={voice.message}
+          style={{ bottom: insets.bottom + 16, left: insets.left + 96, ...(isLandscape ? { maxWidth: '45%' } : { right: 16 }) }}
+        />
 
         {/* TX mini badge no landscape */}
         {isLandscape && activeCmd !== '' && (

@@ -13,6 +13,7 @@
     "babel-preset-expo": "^56.0.14",
     "expo": "~56.0.24",
     "expo-build-properties": "~56.0.27",
+    "expo-file-system": "~56.0.11",
     "expo-font": "~56.0.5",
     "expo-navigation-bar": "~56.0.3",
     "expo-screen-orientation": "~56.0.5",
@@ -31,7 +32,9 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
+    "react-native-vosk": "2.2.0",
     "react-native-web": "^0.21.2",
+    "react-native-zip-archive": "9.5.3",
     "tailwindcss": "^3.4.19"
   },
   "devDependencies": {

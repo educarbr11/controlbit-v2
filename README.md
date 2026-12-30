@@ -5,6 +5,7 @@ App de controle para robótica educacional via Bluetooth (BLE e Classic/SPP), fe
 - **Controle básico** — direcional pronto, comandos configuráveis.
 - **Controles customizados** — perfis com botões, ícones, comandos, tamanhos e posições próprios.
 - **Acelerômetro** — dirija inclinando o celular.
+- **Comando por voz** — "vá para frente por dez segundos", "faça um quadrado". Funciona sem internet, depois de baixar o idioma (pt, es ou en); não existe na web.
 - **Idiomas** e persistência local (AsyncStorage).
 
 ## Requisitos
@@ -35,7 +36,7 @@ npm run setup      # valida o ambiente e instala as dependências
 | `npm run device:release` | Gera o APK release **assinado**, instala e abre no celular |
 | `npm start` | Só o Metro (após o primeiro build nativo, mudanças em `.ts/.tsx` não exigem recompilar) |
 | `npm run build:web` | Exporta o site estático em `dist/` |
-| `npm test` | Roda os testes (perfis salvos e direção da inclinação) |
+| `npm test` | Roda os testes (perfis salvos, direção da inclinação e comando por voz) |
 
 > Bluetooth é código nativo: **não funciona no Expo Go**. Use `npm run device`.
 
@@ -84,7 +85,7 @@ App.tsx            entrada: providers + navegação
 src/components/    UI reutilizável (NeoButton, ControlPad, modais…)
 src/context/       Bluetooth, Arduino e idioma
 src/screens/       Home, BasicControl, CustomControl, CustomPlay
-src/services/      persistência (comandos básicos e perfis)
+src/services/      persistência (comandos básicos e perfis) e download dos idiomas de voz
 src/i18n/          traduções
 plugins/           config plugins do Expo
 patches/           patches de dependências (patch-package)
@@ -92,7 +93,7 @@ scripts/           setup e instalação no celular
 android/ ios/      gerados por prebuild — não versionados
 ```
 
-Stack: Expo 56, React Native 0.85, React Navigation 7, NativeWind (Tailwind), Reanimated, `react-native-ble-plx` e `react-native-bluetooth-classic`.
+Stack: Expo 56, React Native 0.85, React Navigation 7, NativeWind (Tailwind), Reanimated, `react-native-ble-plx`, `react-native-bluetooth-classic` e `react-native-vosk`.
 
 ## Web
 

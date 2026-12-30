@@ -12,21 +12,26 @@ import {
   Keyboard,
   EmitterSubscription,
 } from 'react-native';
+import Slider from '@react-native-community/slider';
 import { X, Save } from 'lucide-react-native';
 import { Colors, FontFamily, Shadow } from '../constants/theme';
-import { BasicCommands, DEFAULT_BASIC_COMMANDS } from '../services/basicCommandStorage';
+import { BasicCommands, MAX_TURN_SECONDS, MIN_TURN_SECONDS } from '../services/basicCommandStorage';
 import { useLanguage } from '../context/LanguageContext';
 
 interface Props {
   visible: boolean;
   commands: BasicCommands;
-  onSave: (commands: BasicCommands) => void;
+  turnSeconds: number;
+  onSave: (commands: BasicCommands, turnSeconds: number) => void;
+  /** Gira o robô para conferir o tempo. */
+  onTestTurn: (seconds: number) => void;
   onClose: () => void;
 }
 
-export default function BasicCommandSettingsModal({ visible, commands, onSave, onClose }: Props) {
+export default function BasicCommandSettingsModal({ visible, commands, turnSeconds, onSave, onTestTurn, onClose }: Props) {
   const { t } = useLanguage();
   const [localCommands, setLocalCommands] = useState<BasicCommands>(commands);
+  const [localTurn, setLocalTurn] = useState(turnSeconds);
 
   // --- FIX: manual keyboard tracking for Android ---
   // Inside a Modal, Android renders a separate native Dialog window that
@@ -61,13 +66,20 @@ export default function BasicCommandSettingsModal({ visible, commands, onSave, o
   }, [visible]);
   // --- end fix ---
 
+  // O modal monta antes de os valores salvos carregarem: sem isto, SALVAR gravaria os padrões por cima
+  useEffect(() => {
+    if (!visible) return;
+    setLocalCommands(commands);
+    setLocalTurn(turnSeconds);
+  }, [visible]);
+
   const handleChange = (key: keyof BasicCommands, value: string) => {
     // Só ASCII visível (btoa falha com outros) e 19 caracteres: BLE leva 20 bytes por pacote, contando o \n.
     setLocalCommands(prev => ({ ...prev, [key]: value.replace(/[^\x20-\x7E]/g, '') }));
   };
 
   const handleSave = () => {
-    onSave(localCommands);
+    onSave(localCommands, localTurn);
     onClose();
   };
 
@@ -172,6 +184,33 @@ export default function BasicCommandSettingsModal({ visible, commands, onSave, o
                 maxLength={19}
               />
             </View>
+
+            {/* Só a voz usa as figuras, e ela não existe na web */}
+            {Platform.OS !== 'web' && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>{`${t('voice_turn_title')}: ${localTurn.toFixed(1)} s`}</Text>
+                <Text style={styles.hint}>{t('voice_turn_desc')}</Text>
+                <Slider
+                  minimumValue={MIN_TURN_SECONDS}
+                  maximumValue={MAX_TURN_SECONDS}
+                  step={0.1}
+                  value={turnSeconds}
+                  onValueChange={(v) => setLocalTurn(Math.round(v * 10) / 10)}
+                  accessibilityLabel={t('voice_turn_title')}
+                  minimumTrackTintColor="#E81C1C"
+                  maximumTrackTintColor="#D9D4CA"
+                  thumbTintColor="#E81C1C"
+                />
+                <TouchableOpacity
+                  style={[styles.testBtn, Shadow.neoSmall]}
+                  onPress={() => onTestTurn(localTurn)}
+                  accessibilityRole="button"
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.label}>{t('voice_turn_test')}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </ScrollView>
 
           {/* Footer Save Button */}
@@ -255,6 +294,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.dark,
     letterSpacing: 1,
+  },
+  hint: {
+    fontFamily: FontFamily.mono,
+    fontSize: 12,
+    color: Colors.dark,
+  },
+  testBtn: {
+    alignItems: 'center',
+    backgroundColor: Colors.yellow,
+    borderWidth: 3,
+    borderColor: Colors.dark,
+    paddingVertical: 10,
   },
   input: {
     backgroundColor: '#fff',

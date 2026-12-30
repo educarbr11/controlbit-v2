@@ -9,6 +9,7 @@ import {
   TextInput,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { Icon, AVAILABLE_ICONS } from '../utils/iconMap';
 import { Colors, FontFamily, Shadow } from '../constants/theme';
 
@@ -20,6 +21,7 @@ interface Props {
 
 export default function IconPickerModal({ selected, onSelect, onClose }: Props) {
   const [search, setSearch] = useState('');
+  const kbHeight = useKeyboardHeight();
 
   const filtered = AVAILABLE_ICONS.filter((name) =>
     name.toLowerCase().includes(search.toLowerCase()),
@@ -33,7 +35,7 @@ export default function IconPickerModal({ selected, onSelect, onClose }: Props) 
       statusBarTranslucent
     >
       <TouchableOpacity
-        style={styles.backdrop}
+        style={[styles.backdrop, { paddingBottom: kbHeight }]}
         activeOpacity={1}
         onPress={onClose}
       >
